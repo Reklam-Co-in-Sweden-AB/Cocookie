@@ -49,8 +49,8 @@ $not_imported = $total_found - count( $imported );
 			<?php endif; ?>
 		</div>
 
-		<div style="padding:0;overflow:hidden;background:#fff;border:1px solid var(--cocookie-neutral-200);border-radius:var(--cocookie-radius-md);margin-bottom:20px;">
-			<table class="cocookie-table" style="width:100%;">
+		<div class="cocookie-wizard__table-wrap">
+			<table class="cocookie-table">
 				<thead>
 					<tr>
 						<th style="width:32px;">
@@ -139,8 +139,20 @@ $not_imported = $total_found - count( $imported );
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=cocookie-wizard&step=1' ) ); ?>" class="button">
 			&larr; <?php esc_html_e( 'Tillbaka', 'cocookie' ); ?>
 		</a>
-		<a href="<?php echo esc_url( admin_url( 'admin.php?page=cocookie-wizard&step=3' ) ); ?>" class="button button-primary">
-			<?php esc_html_e( 'Konfigurera banner', 'cocookie' ); ?> &rarr;
+		<?php
+		// Finns det cookies kvar att importera importeras de markerade när man
+		// går vidare (cocookie-wizard.js). Annars hamnar inget i registret, och
+		// kakspärren gäller bara cookies som står där.
+		?>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=cocookie-wizard&step=3' ) ); ?>" class="button button-primary" id="cocookie-wizard-next">
+			<?php
+			if ( ! empty( $scan_results ) && $not_imported > 0 ) {
+				esc_html_e( 'Importera markerade och fortsätt', 'cocookie' );
+			} else {
+				esc_html_e( 'Konfigurera banner', 'cocookie' );
+			}
+			?>
+			&rarr;
 		</a>
 	</div>
 

@@ -68,6 +68,22 @@ $s        = wp_parse_args( $settings, $defaults );
 					</label>
 				<?php endforeach; ?>
 			</div>
+			<?php
+			// Guiden visar tre av layouterna. Är en annan sparad behålls den
+			// om ingen av de tre väljs.
+			$all_layouts = wp_list_pluck( CoCookie_REST_Config::get_layout_options(), 'label' );
+			if ( ! isset( $positions[ $s['position'] ] ) && isset( $all_layouts[ $s['position'] ] ) ) :
+				?>
+				<p style="font-size:12px;color:var(--cocookie-neutral-500);margin-top:8px;">
+					<?php
+					printf(
+						/* translators: %s: namnet på den sparade layouten */
+						esc_html__( 'Nuvarande layout är %s. Den behålls om du inte väljer en av layouterna ovan.', 'cocookie' ),
+						esc_html( $all_layouts[ $s['position'] ] )
+					);
+					?>
+				</p>
+			<?php endif; ?>
 		</div>
 
 		<!-- Primärfärg -->

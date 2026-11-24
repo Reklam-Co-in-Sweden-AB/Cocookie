@@ -81,7 +81,9 @@ class CoCookie_Setup_Wizard {
 		echo '<style>.notice, .updated, .update-nag, .error, #wpbody-content > .wrap > .notice, .wp-header-end + .notice { display: none !important; }</style>';
 
 		echo '<div class="wrap cocookie-admin-wrap">';
-		echo '<div class="cocookie-wizard">';
+		// Stegets nummer som klass: granskningssteget har en bred tabell och
+		// behöver mer plats än de övriga.
+		echo '<div class="cocookie-wizard cocookie-wizard--step-' . esc_attr( $step ) . '">';
 
 		// Progress-indikator med spårningslinje
 		$labels = array(
@@ -151,31 +153,38 @@ class CoCookie_Setup_Wizard {
 		if ( isset( $_POST['cocookie_wizard_save_banner'] ) && check_admin_referer( 'cocookie_wizard_banner' ) ) {
 			// wp_unslash: annars sparas citattecken med snedstreck framför.
 			$post     = wp_unslash( $_POST );
-			$existing = get_option( 'cocookie_settings', array() );
-			$settings = array(
-				'banner_language'    => $existing['banner_language'] ?? 'auto',
-				'banner_title'       => sanitize_text_field( $post['banner_title'] ?? __( 'Vi använder cookies', 'cocookie' ) ),
-				'banner_text'        => sanitize_textarea_field( $post['banner_text'] ?? '' ),
-				'accept_all_text'    => sanitize_text_field( $post['accept_all_text'] ?? __( 'Acceptera alla', 'cocookie' ) ),
-				'reject_all_text'    => sanitize_text_field( $post['reject_all_text'] ?? __( 'Avvisa alla', 'cocookie' ) ),
-				'save_text'          => sanitize_text_field( $post['save_text'] ?? __( 'Spara inställningar', 'cocookie' ) ),
-				'settings_text'      => sanitize_text_field( $post['settings_text'] ?? __( 'Inställningar', 'cocookie' ) ),
-				'position'           => CoCookie_REST_Config::sanitize_design_settings( $post )['position'],
-				// Guiden har inga val för form och skugga – behåll det som redan är sparat.
-				'banner_radius'      => $existing['banner_radius'] ?? 'large',
-				'banner_shadow'      => $existing['banner_shadow'] ?? 'soft',
-				'banner_border'      => ! empty( $existing['banner_border'] ),
-				'button_shape'       => $existing['button_shape'] ?? 'rounded',
-				'primary_color'      => sanitize_hex_color( $post['primary_color'] ?? '#1f7a4d' ),
-				'primary_text_color' => '#ffffff',
-				'logo_url'           => esc_url_raw( $post['logo_url'] ?? '' ),
-				'banner_bg_color'    => '#ffffff',
-				'banner_text_color'  => '#333333',
-				'reject_bg_color'    => '#f0f0f0',
-				'reject_text_color'  => '#333333',
-				'cookie_lifetime'    => 365,
-				'cookie_icon'        => '',
-			);
+			$existing = get_option( 'cocookie_settings', get_option( 'ccm_settings', array() ) );
+			if ( ! is_array( $existing ) ) {
+				$existing = array();
+			}
+
+			// Guiden ändrar bara de fält den visar. Allt annat behålls som det är
+			// sparat, så att en omkörning av guiden inte nollställer färger, form,
+			// knappstil och övriga val som gjorts under Banner.
+			require_once COCOOKIE_PLUGIN_DIR . 'admin/controllers/class-cocookie-banner-controller.php';
+			$settings = wp_parse_args( $existing, CoCookie_Banner_Controller::get_defaults() );
+
+			$settings['banner_title']    = sanitize_text_field( $post['banner_title'] ?? $settings['banner_title'] );
+			$settings['banner_text']     = sanitize_textarea_field( $post['banner_text'] ?? $settings['banner_text'] );
+			$settings['accept_all_text'] = sanitize_text_field( $post['accept_all_text'] ?? $settings['accept_all_text'] );
+			$settings['reject_all_text'] = sanitize_text_field( $post['reject_all_text'] ?? $settings['reject_all_text'] );
+			$settings['save_text']       = sanitize_text_field( $post['save_text'] ?? $settings['save_text'] );
+			$settings['settings_text']   = sanitize_text_field( $post['settings_text'] ?? $settings['settings_text'] );
+			$settings['logo_url']        = esc_url_raw( $post['logo_url'] ?? '' );
+
+			// Guiden erbjuder bara tre av layouterna. Väljs ingen av dem behålls
+			// den sparade layouten, till exempel ett flytande kort.
+			if ( isset( $post['position'] ) ) {
+				$settings['position'] = CoCookie_REST_Config::sanitize_design_settings( $post )['position'];
+			}
+
+			// Guidens färgval är mörka färger avsedda för vit text. Byts färgen
+			// här sätts därför vit knapptext, annars behålls den sparade.
+			$primary_color = sanitize_hex_color( $post['primary_color'] ?? '' );
+			if ( $primary_color && strtolower( $primary_color ) !== strtolower( (string) $settings['primary_color'] ) ) {
+				$settings['primary_color']      = $primary_color;
+				$settings['primary_text_color'] = '#ffffff';
+			}
 
 			update_option( 'cocookie_settings', $settings );
 			update_option( 'ccm_settings', $settings );

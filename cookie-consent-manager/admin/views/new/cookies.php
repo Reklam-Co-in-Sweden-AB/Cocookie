@@ -369,13 +369,26 @@ $msg_n           = isset( $_GET['n'] ) ? intval( $_GET['n'] ) : 0;
 					<?php if ( $editing_cookie ) : ?>
 						<input type="hidden" name="cookie_id" value="<?php echo esc_attr( $editing_cookie['id'] ); ?>">
 					<?php endif; ?>
-					<input type="hidden" name="category_id" value="<?php echo esc_attr( $editing_cookie['category_id'] ?? $selected_cat_id ); ?>">
+					<?php $cookie_cat_id = (int) ( $editing_cookie['category_id'] ?? $selected_cat_id ); ?>
 					<table class="form-table">
 						<tr>
 							<th><label for="cookie_name"><?php esc_html_e( 'Namn', 'cocookie' ); ?> <span style="color:var(--cocookie-red-500);">*</span></label></th>
 							<td>
 								<input type="text" id="cookie_name" name="name" value="<?php echo esc_attr( $editing_cookie['name'] ?? '' ); ?>" class="regular-text" required placeholder="t.ex. _ga">
 								<p class="description"><?php esc_html_e( 'Det exakta cookie-namnet som det sätts i webbläsaren.', 'cocookie' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th><label for="cookie_category"><?php esc_html_e( 'Kategori', 'cocookie' ); ?></label></th>
+							<td>
+								<select id="cookie_category" name="category_id">
+									<?php foreach ( $categories as $cat ) : ?>
+										<option value="<?php echo esc_attr( $cat['id'] ); ?>" <?php selected( $cookie_cat_id, (int) $cat['id'] ); ?>><?php echo esc_html( $cat['title'] ); ?></option>
+									<?php endforeach; ?>
+								</select>
+								<?php if ( $editing_cookie ) : ?>
+									<p class="description"><?php esc_html_e( 'Välj en annan kategori för att flytta cookien dit.', 'cocookie' ); ?></p>
+								<?php endif; ?>
 							</td>
 						</tr>
 						<tr>

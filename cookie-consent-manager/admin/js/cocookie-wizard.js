@@ -21,12 +21,36 @@
 		});
 	}
 
-	// Step 2: Importera markerade rader (en i taget via /scan/import)
+	// Step 2: id för de markerade raderna som ännu inte är importerade
+	function checkedIds() {
+		var checked = document.querySelectorAll('.cocookie-wizard-check:checked');
+		return Array.prototype.map.call(checked, function (cb) { return cb.value; });
+	}
+
+	// Step 2: Importera rader en i taget via /scan/import. Löftet ger antalet
+	// som faktiskt importerades.
+	function importIds(ids) {
+		var imported = 0;
+		var chain = Promise.resolve();
+		ids.forEach(function (id) {
+			chain = chain.then(function () {
+				return ui.api(config.restUrl + 'cocookie/v1/scan/import', {
+					method: 'POST',
+					headers: { 'X-WP-Nonce': config.nonce },
+					body: JSON.stringify({ scan_id: id })
+				}).then(function (data) {
+					if (data && data.success) imported++;
+				}).catch(function () { /* fortsätt med nästa */ });
+			});
+		});
+		return chain.then(function () { return imported; });
+	}
+
+	// Step 2: Importera markerade rader och stanna kvar på steget
 	var importAllBtn = document.getElementById('cocookie-wizard-import-all');
 	if (importAllBtn) {
 		importAllBtn.addEventListener('click', function () {
-			var checked = document.querySelectorAll('.cocookie-wizard-check:checked');
-			var ids = Array.prototype.map.call(checked, function (cb) { return cb.value; });
+			var ids = checkedIds();
 
 			if (!ids.length) {
 				importAllBtn.textContent = 'Inga cookies markerade';
@@ -36,26 +60,41 @@
 			importAllBtn.disabled = true;
 			importAllBtn.textContent = 'Importerar...';
 
-			var imported = 0;
-			var chain = Promise.resolve();
-			ids.forEach(function (id) {
-				chain = chain.then(function () {
-					return ui.api(config.restUrl + 'cocookie/v1/scan/import', {
-						method: 'POST',
-						headers: { 'X-WP-Nonce': config.nonce },
-						body: JSON.stringify({ scan_id: id })
-					}).then(function (data) {
-						if (data && data.success) imported++;
-					}).catch(function () { /* fortsätt med nästa */ });
-				});
-			});
-
-			chain.then(function () {
+			importIds(ids).then(function (imported) {
 				importAllBtn.textContent = 'Importerat ' + imported + ' cookies';
 				// Ladda om så statusen uppdateras
 				setTimeout(function () {
 					window.location.reload();
 				}, 1000);
+			});
+		});
+	}
+
+	// Step 2: Gå vidare. Markerade rader importeras först, annars lämnar man
+	// steget med ett tomt register utan att märka det.
+	var nextBtn = document.getElementById('cocookie-wizard-next');
+	if (nextBtn) {
+		var leaving = false;
+		nextBtn.addEventListener('click', function (e) {
+			if (leaving) {
+				e.preventDefault();
+				return;
+			}
+
+			var ids = checkedIds();
+			if (!ids.length) {
+				return; // Inget att importera, följ länken som vanligt
+			}
+
+			e.preventDefault();
+			leaving = true;
+			nextBtn.classList.add('disabled');
+			nextBtn.setAttribute('aria-disabled', 'true');
+			nextBtn.textContent = 'Importerar...';
+			if (importAllBtn) importAllBtn.disabled = true;
+
+			importIds(ids).then(function () {
+				window.location.href = nextBtn.href;
 			});
 		});
 	}

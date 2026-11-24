@@ -1514,6 +1514,30 @@ p.cocookie-empty {
 	margin: 32px auto;
 }
 
+/* Granskningssteget visar en tabell med sju kolumner. */
+.cocookie-wizard--step-2 {
+	max-width: 1040px;
+}
+
+/* Tabellen får rulla i sidled på smala skärmar i stället för att klippas,
+   så att kolumnen med Ignorera alltid går att nå. */
+.cocookie-wizard__table-wrap {
+	margin-bottom: 20px;
+	overflow-x: auto;
+	background: #fff;
+	border: 1px solid var(--cocookie-neutral-200);
+	border-radius: var(--cocookie-radius-md);
+}
+
+.cocookie-wizard__table-wrap .cocookie-table {
+	width: 100%;
+}
+
+.cocookie-wizard__table-wrap .cocookie-badge,
+.cocookie-wizard__table-wrap .button {
+	white-space: nowrap;
+}
+
 /* Wizard progress-indikator */
 .cocookie-wizard__progress {
 	display: flex;
