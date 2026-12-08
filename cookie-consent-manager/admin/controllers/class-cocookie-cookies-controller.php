@@ -249,6 +249,10 @@ class CoCookie_Cookies_Controller {
 				) );
 			}
 
+			if ( $moved > 0 ) {
+				CoCookie_Categories::touch_registry();
+			}
+
 			wp_redirect( admin_url( 'admin.php?page=cocookie-cookies&msg=reclassified&n=' . $moved ) );
 			exit;
 		}
@@ -289,6 +293,10 @@ class CoCookie_Cookies_Controller {
 						SELECT 1 FROM {$scan_table} s WHERE s.name = c.name
 					 )"
 				);
+			}
+
+			if ( $deleted > 0 ) {
+				CoCookie_Categories::touch_registry();
 			}
 
 			wp_redirect( admin_url( 'admin.php?page=cocookie-cookies&msg=cleaned&n=' . $deleted ) );

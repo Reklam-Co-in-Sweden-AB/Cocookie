@@ -93,11 +93,17 @@ class CCM_Categories {
             'purpose'     => sanitize_textarea_field( $data['purpose'] ),
             'expiry'      => sanitize_text_field( $data['expiry'] ),
         ) );
+        if ( class_exists( 'CoCookie_Categories' ) ) {
+            CoCookie_Categories::touch_registry(); // Datumet visas i cookiepolicyn.
+        }
         return $wpdb->insert_id;
     }
 
     public static function update_cookie( $id, $data ) {
         global $wpdb;
+        if ( class_exists( 'CoCookie_Categories' ) ) {
+            CoCookie_Categories::touch_registry(); // Datumet visas i cookiepolicyn.
+        }
         return $wpdb->update(
             self::get_cookies_table(),
             array(
@@ -113,6 +119,9 @@ class CCM_Categories {
 
     public static function delete_cookie( $id ) {
         global $wpdb;
+        if ( class_exists( 'CoCookie_Categories' ) ) {
+            CoCookie_Categories::touch_registry(); // Datumet visas i cookiepolicyn.
+        }
         return $wpdb->delete( self::get_cookies_table(), array( 'id' => intval( $id ) ) );
     }
 

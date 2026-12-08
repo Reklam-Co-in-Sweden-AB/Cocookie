@@ -33,6 +33,15 @@ foreach ( array_keys( $float_icon_options ) as $icon_key ) {
 	$preview_data['icons'][ $icon_key ] = CoCookie_REST_Config::get_float_icon_svg( $icon_key );
 }
 $preview_data['floatText'] = CoCookie_REST_Config::get_float_text_styles();
+// Standardtexten och cookiepolicy-länken i förhandsvisningen.
+$company_info          = CCM_Policy_Generator::get_company_info();
+$policy_page_id        = absint( $company_info['cookie_page_id'] );
+$policy_page_published = $policy_page_id && 'publish' === get_post_status( $policy_page_id );
+$default_text          = CoCookie_REST_Config::get_admin_default_banner_text();
+$preview_data['defaultText']     = $default_text;
+$preview_data['cookieLinkText']  = __( 'Läs vår cookiepolicy', 'cocookie' );
+$preview_data['hasCookiePolicy'] = '' !== CoCookie_REST_Config::get_cookie_policy_url( array_merge( $s, array( 'cookie_policy_link' => true ) ) );
+
 $preview_data['labels']    = array(
 	'short' => __( 'Cookies', 'cocookie' ),
 	'long'  => __( 'Cookie-inställningar', 'cocookie' ),
@@ -90,8 +99,59 @@ $preview_data['labels']    = array(
 				<tr>
 					<th><label for="banner_text"><?php esc_html_e( 'Brödtext', 'cocookie' ); ?></label></th>
 					<td>
-						<textarea id="banner_text" name="banner_text" rows="3" class="large-text"><?php echo esc_textarea( $s['banner_text'] ); ?></textarea>
-						<p class="description"><?php esc_html_e( 'Förklaringstext som visas i bannern. Bör vara kortfattad och tydlig.', 'cocookie' ); ?></p>
+						<textarea id="banner_text" name="banner_text" rows="4" class="large-text" placeholder="<?php echo esc_attr( $default_text ); ?>"><?php echo esc_textarea( CoCookie_REST_Config::normalize_banner_text( $s['banner_text'] ) ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'Lämna tomt för att använda standardtexten (visas ovan i grått). Den nämner automatiskt de kategorier sajten använder och rätten att återkalla samtycket, och översätts till bannerns språk. Skriver du en egen text ska den nämna samma saker.', 'cocookie' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Tillåten HTML: <a href="…">, <strong>, <em> och <br>.', 'cocookie' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="cookie_policy_link"><?php esc_html_e( 'Länk till cookiepolicy', 'cocookie' ); ?></label></th>
+					<td>
+						<label>
+							<input type="checkbox" id="cookie_policy_link" name="cookie_policy_link" value="1" <?php checked( ! empty( $s['cookie_policy_link'] ) ); ?>>
+							<?php esc_html_e( 'Visa en länk till cookiepolicyn efter brödtexten', 'cocookie' ); ?>
+						</label>
+						<p class="description">
+							<?php if ( $policy_page_published ) : ?>
+								<?php
+								printf(
+									/* translators: %s: sidans titel. */
+									esc_html__( 'Länken går till cookiepolicyn från Policyer: %s. Sidval och adress nedan används bara om den sidan avpubliceras.', 'cocookie' ),
+									esc_html( get_the_title( $policy_page_id ) )
+								);
+								?>
+							<?php else : ?>
+								<?php esc_html_e( 'Ingen publicerad cookiepolicy finns under Policyer. Välj en sida eller ange en adress nedan.', 'cocookie' ); ?>
+							<?php endif; ?>
+						</p>
+					</td>
+				</tr>
+				<tr class="cocookie-cookie-policy-field">
+					<th><label for="cookie_policy_link_text"><?php esc_html_e( 'Länktext', 'cocookie' ); ?></label></th>
+					<td><input type="text" id="cookie_policy_link_text" name="cookie_policy_link_text" value="<?php echo esc_attr( $s['cookie_policy_link_text'] ); ?>" class="regular-text"></td>
+				</tr>
+				<tr class="cocookie-cookie-policy-field">
+					<th><label for="cookie_policy_page_id"><?php esc_html_e( 'Sida för cookiepolicy', 'cocookie' ); ?></label></th>
+					<td>
+						<?php
+						wp_dropdown_pages(
+							array(
+								'name'              => 'cookie_policy_page_id',
+								'id'                => 'cookie_policy_page_id',
+								'selected'          => absint( $s['cookie_policy_page_id'] ),
+								'show_option_none'  => esc_html__( '— Ingen vald —', 'cocookie' ),
+								'option_none_value' => '0',
+								'post_status'       => 'publish',
+							)
+						);
+						?>
+					</td>
+				</tr>
+				<tr class="cocookie-cookie-policy-field">
+					<th><label for="cookie_policy_url"><?php esc_html_e( 'Eller adress', 'cocookie' ); ?></label></th>
+					<td>
+						<input type="url" id="cookie_policy_url" name="cookie_policy_url" value="<?php echo esc_attr( $s['cookie_policy_url'] ); ?>" class="regular-text" placeholder="https://">
+						<p class="description"><?php esc_html_e( 'Används om ingen sida är vald, till exempel när cookiepolicyn ligger på en annan webbplats.', 'cocookie' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -437,7 +497,8 @@ $preview_data['labels']    = array(
 						<div class="cocookie-banner__panel" data-cocookie-panel="consent">
 							<p class="cocookie-banner__title" data-preview-text="banner_title"><?php echo esc_html( $s['banner_title'] ); ?></p>
 							<p class="cocookie-banner__text">
-								<span data-preview-text="banner_text"><?php echo esc_html( $s['banner_text'] ); ?></span>
+								<span data-preview-html="banner_text"><?php echo wp_kses( '' !== CoCookie_REST_Config::normalize_banner_text( $s['banner_text'] ) ? CoCookie_REST_Config::normalize_banner_text( $s['banner_text'] ) : $default_text, CoCookie_REST_Config::get_banner_text_allowed_html() ); ?></span>
+								<span class="cocookie-banner__policy-link" data-preview-cookie-link <?php echo ( empty( $s['cookie_policy_link'] ) || ! $preview_data['hasCookiePolicy'] ) ? 'hidden' : ''; ?>><?php echo esc_html( $s['cookie_policy_link_text'] ); ?></span>
 								<span class="cocookie-banner__policy-link"><?php esc_html_e( 'Läs vår integritetspolicy.', 'cocookie' ); ?></span>
 							</p>
 							<p class="cocookie-banner__google" data-preview-google <?php echo empty( $s['google_consent_enabled'] ) ? 'hidden' : ''; ?>>

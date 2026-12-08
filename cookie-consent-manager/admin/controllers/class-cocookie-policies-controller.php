@@ -51,7 +51,10 @@ class CoCookie_Policies_Controller {
 		if ( isset( $_POST['cocookie_create_policy'] ) && check_admin_referer( 'cocookie_policy_create' ) ) {
 			$type    = sanitize_text_field( $_POST['policy_type'] ?? '' );
 			$page_id = CCM_Policy_Generator::create_page( $type );
-			$msg     = is_wp_error( $page_id ) ? 'error' : 'created';
+			$msg     = 'created';
+			if ( is_wp_error( $page_id ) ) {
+				$msg = 'missing_email' === $page_id->get_error_code() ? 'missing_email' : 'error';
+			}
 			wp_redirect( admin_url( 'admin.php?page=cocookie-policies&msg=' . $msg ) );
 			exit;
 		}

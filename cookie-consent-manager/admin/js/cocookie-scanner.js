@@ -128,6 +128,7 @@
 				ui.hide('#cocookie-scan-status');
 				scanBtn.disabled = false;
 				renderResults(data.results || []);
+				renderStorage(data.storage || []);
 
 				var names = arr.map(function (c) { return c.name; });
 				ui.scanHints(config.siteUrl, iframeHadTracking, names, crossOrigin, iframeOptOut).then(function (hints) {
@@ -226,6 +227,32 @@
 
 			tbody.appendChild(tr);
 		});
+	}
+
+	/**
+	 * Visa webbläsarlagring (localStorage/sessionStorage) som skannern hittade.
+	 * Den registreras inte, listan finns bara för information.
+	 */
+	function renderStorage(items) {
+		var card = document.getElementById('cocookie-scan-storage');
+		var list = document.getElementById('cocookie-scan-storage-list');
+		if (!card || !list) return;
+
+		list.textContent = '';
+		if (!items.length) {
+			card.style.display = 'none';
+			return;
+		}
+
+		items.forEach(function (item) {
+			var li = document.createElement('li');
+			var code = document.createElement('code');
+			code.textContent = item.name;
+			li.appendChild(code);
+			li.appendChild(document.createTextNode(' (' + item.storage_type + ')'));
+			list.appendChild(li);
+		});
+		card.style.display = '';
 	}
 
 	function importSingle(id, btn) {

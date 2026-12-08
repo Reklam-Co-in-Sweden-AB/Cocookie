@@ -22,6 +22,7 @@ class CoCookie_Public {
 		add_shortcode( 'ccm_cookie_list', array( __CLASS__, 'render_cookie_list' ) );
 		add_shortcode( 'cocookie_settings', array( __CLASS__, 'render_settings_button' ) );
 		add_shortcode( 'ccm_settings', array( __CLASS__, 'render_settings_button' ) );
+		add_shortcode( 'cocookie_policy_updated', array( __CLASS__, 'render_policy_updated' ) );
 
 		// These hooks only fire on the frontend, so no is_admin() check needed
 		add_action( 'wp_head', array( __CLASS__, 'maybe_output_gcm_default' ), 1 );
@@ -164,12 +165,13 @@ gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personal
 			true
 		);
 
-		$categories = CoCookie_Categories::get_all();
+		// Samma urval som bannern: admincookies tas bort, och bara kategorier
+		// som används visas (även i besökarens samtyckesstatus).
+		$cookies_grouped = CoCookie_Categories::get_public_cookies_grouped();
+		$categories      = CoCookie_Categories::get_active( $cookies_grouped );
 		if ( empty( $categories ) ) {
 			return '<p>' . esc_html__( 'Inga cookies registrerade.', 'cocookie' ) . '</p>';
 		}
-
-		$cookies_grouped = CoCookie_Categories::get_cookies_grouped();
 		$html = '<div class="cocookie-declaration">';
 
 		if ( $show_consent ) {
@@ -208,8 +210,8 @@ gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personal
 			foreach ( $cookies as $c ) {
 				$html .= '<tr>';
 				$html .= '<td><code>' . esc_html( $c['name'] ) . '</code></td>';
-				$html .= '<td>' . esc_html( $c['provider'] ) . '</td>';
-				$html .= '<td>' . esc_html( $c['purpose'] ) . '</td>';
+				$html .= '<td>' . esc_html( $c['provider'] ?: '—' ) . '</td>';
+				$html .= '<td>' . esc_html( $c['purpose'] ?: '—' ) . '</td>';
 				$html .= '<td>' . esc_html( $c['expiry'] ?: '—' ) . '</td>';
 				$html .= '</tr>';
 			}
@@ -302,6 +304,25 @@ gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personal
 		$html .= '</div>';
 
 		return $html;
+	}
+
+	/**
+	 * Kortkoden [cocookie_policy_updated]: datum då cookie-registret senast
+	 * ändrades. Används som "Senast uppdaterad" i cookiepolicyn, eftersom
+	 * cookielistan på samma sida följer registret. Finns inget datum visas
+	 * sidans senaste ändringsdatum.
+	 *
+	 * @return string Datum i sajtens datumformat, escapat.
+	 */
+	public static function render_policy_updated() {
+		$updated   = CoCookie_Categories::get_registry_updated();
+		$timestamp = $updated ? strtotime( $updated ) : false;
+
+		if ( $timestamp ) {
+			return esc_html( date_i18n( get_option( 'date_format' ), $timestamp ) );
+		}
+
+		return esc_html( (string) get_the_modified_date() );
 	}
 
 	/**

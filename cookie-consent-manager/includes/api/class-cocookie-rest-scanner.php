@@ -133,6 +133,9 @@ class CoCookie_REST_Scanner {
 		global $wpdb;
 		$wpdb->delete( $wpdb->prefix . 'cc_scan_results', array( 'name' => $name ) );
 		$removed_from_registry = (int) $wpdb->delete( $wpdb->prefix . 'cc_cookies', array( 'name' => $name ) );
+		if ( $removed_from_registry > 0 ) {
+			CoCookie_Categories::touch_registry();
+		}
 
 		return new WP_REST_Response( array(
 			'success'               => true,
@@ -171,10 +174,31 @@ class CoCookie_REST_Scanner {
 	 *
 	 * Filtret cocookie_admin_only_cookies låter tredjepartskod utöka listan.
 	 *
+	 * WordPress egna inloggnings- och admincookies matchas med reguljära
+	 * uttryck, eftersom namnen innehåller en hash eller användarens ID
+	 * (wp-settings-4). Ett sådant ID får aldrig hamna i en publik lista,
+	 * så samma kontroll används även när registret skrivs ut publikt.
+	 *
 	 * @param string $name Cookie-namn.
 	 * @return bool True om cookien är admin-only.
 	 */
-	private static function is_admin_only_cookie( $name ) {
+	public static function is_admin_only_cookie( $name ) {
+		if ( ! is_string( $name ) || '' === $name ) {
+			return false;
+		}
+
+		$wordpress_patterns = array(
+			'/^wordpress_logged_in_/i',
+			'/^wordpress_sec_/i',
+			'/^wordpress_[a-f0-9]{32}$/i',
+			'/^wp-settings-(time-)?\d+$/i',
+		);
+		foreach ( $wordpress_patterns as $pattern ) {
+			if ( preg_match( $pattern, $name ) ) {
+				return true;
+			}
+		}
+
 		$default = array(
 			// Beaver Builder admin + tema-state
 			'fl-builder-settings',
@@ -222,6 +246,21 @@ class CoCookie_REST_Scanner {
 	}
 
 	/**
+	 * Avgör om en skanningspost är webbläsarlagring och inte en cookie.
+	 *
+	 * localStorage och sessionStorage registreras inte. Skanningen körs i en
+	 * inloggad admins webbläsare och kan inte avgöra vad vanliga besökare får,
+	 * och nycklarna (History.store, wp-api-schema-model…) kommer nästan alltid
+	 * från admin-gränssnitt.
+	 *
+	 * @param string $storage_type Typ från skannern.
+	 * @return bool
+	 */
+	public static function is_storage_type( $storage_type ) {
+		return in_array( $storage_type, array( 'localStorage', 'sessionStorage' ), true );
+	}
+
+	/**
 	 * Handle cookie scan results from the frontend scanner.
 	 *
 	 * @param WP_REST_Request $request Request object.
@@ -240,6 +279,7 @@ class CoCookie_REST_Scanner {
 		$wpdb->query( "TRUNCATE TABLE {$table}" );
 
 		$results = array();
+		$storage = array();
 		foreach ( $cookies as $cookie ) {
 			$name         = sanitize_text_field( $cookie['name'] ?? '' );
 			$domain       = sanitize_text_field( $cookie['domain'] ?? '' );
@@ -261,6 +301,16 @@ class CoCookie_REST_Scanner {
 
 			// Hoppa över cookies som admin uttryckligen valt att ignorera.
 			if ( self::is_ignored_cookie( $name ) ) {
+				continue;
+			}
+
+			// Webbläsarlagring sparas inte i skanningsresultatet och kan därför
+			// inte importeras. Den skickas bara tillbaka för information.
+			if ( self::is_storage_type( $storage_type ) ) {
+				$storage[] = array(
+					'name'         => $name,
+					'storage_type' => $storage_type,
+				);
 				continue;
 			}
 
@@ -303,6 +353,7 @@ class CoCookie_REST_Scanner {
 		return new WP_REST_Response( array(
 			'success' => true,
 			'results' => $results,
+			'storage' => $storage,
 		), 200 );
 	}
 
@@ -345,7 +396,7 @@ class CoCookie_REST_Scanner {
 			$result = self::import_cookie( $row['id'] );
 			if ( is_wp_error( $result ) ) {
 				$code = $result->get_error_code();
-				if ( 'already_exists' === $code || 'already_imported' === $code ) {
+				if ( in_array( $code, array( 'already_exists', 'already_imported', 'not_a_visitor_cookie' ), true ) ) {
 					$skipped++;
 				} else {
 					$errors++;
@@ -519,6 +570,12 @@ class CoCookie_REST_Scanner {
 			return new WP_Error( 'already_imported', __( 'Redan importerad.', 'cocookie' ) );
 		}
 
+		// Äldre skanningar kan innehålla lagring och admincookies. De hör inte
+		// hemma i registret.
+		if ( self::is_storage_type( $row['storage_type'] ?? '' ) || self::is_admin_only_cookie( $row['name'] ) ) {
+			return new WP_Error( 'not_a_visitor_cookie', __( 'Posten är inte en cookie som besökare får och importeras inte.', 'cocookie' ) );
+		}
+
 		// Find category ID from slug
 		$categories = class_exists( 'CoCookie_Categories' )
 			? CoCookie_Categories::get_all()
@@ -548,6 +605,10 @@ class CoCookie_REST_Scanner {
 			return new WP_Error( 'already_exists', __( 'Cookie finns redan i registret.', 'cocookie' ) );
 		}
 
+		// Livslängden finns inte i skanningsresultatet, så den hämtas ur
+		// databasen med kända cookies.
+		$match = CoCookie_Cookie_Patterns::match( $row['name'] );
+
 		// Create the cookie
 		$create_class = class_exists( 'CoCookie_Categories' ) ? 'CoCookie_Categories' : 'CCM_Categories';
 		$create_class::create_cookie( array(
@@ -555,7 +616,7 @@ class CoCookie_REST_Scanner {
 			'name'        => $row['name'],
 			'provider'    => $row['suggested_provider'],
 			'purpose'     => $row['suggested_purpose'],
-			'expiry'      => '',
+			'expiry'      => $match['duration'],
 		) );
 
 		// Mark as imported

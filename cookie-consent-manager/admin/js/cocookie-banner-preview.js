@@ -27,6 +27,36 @@
 
 	var data = JSON.parse( banner.getAttribute( 'data-preview' ) || '{}' );
 
+	/**
+	 * Skriver in brödtexten med samma vitlista som servern (wp_kses):
+	 * a, strong, em och br. Allt annat blir vanlig text, så att inget skript
+	 * eller attribut från fältet hamnar i sidan.
+	 */
+	function renderAllowedHtml( target, html ) {
+		var allowed = { A: 'a', STRONG: 'strong', EM: 'em', B: 'strong', I: 'em', BR: 'br' };
+		var doc     = new DOMParser().parseFromString( '<div>' + html + '</div>', 'text/html' );
+
+		function copy( from, to ) {
+			Array.prototype.forEach.call( from.childNodes, function ( node ) {
+				if ( 3 === node.nodeType ) {
+					to.appendChild( document.createTextNode( node.textContent ) );
+				} else if ( 1 === node.nodeType && allowed[ node.tagName ] ) {
+					var el = document.createElement( allowed[ node.tagName ] );
+					if ( 'a' === allowed[ node.tagName ] ) {
+						el.className = 'cocookie-banner__policy-link';
+					}
+					copy( node, el );
+					to.appendChild( el );
+				} else if ( 1 === node.nodeType ) {
+					copy( node, to );
+				}
+			} );
+		}
+
+		target.textContent = '';
+		copy( doc.body.firstChild, target );
+	}
+
 	// Stagen är en skrivbordsskärm i full storlek som skalas ner till panelen.
 	var STAGE_WIDTH  = 1280;
 	var STAGE_HEIGHT = 760;
@@ -97,6 +127,19 @@
 		banner.querySelectorAll( '[data-preview-text]' ).forEach( function ( el ) {
 			el.textContent = value( el.getAttribute( 'data-preview-text' ) );
 		} );
+
+		// Brödtexten får enkel HTML. Tomt fält visar den dynamiska standardtexten.
+		var bodyText = banner.querySelector( '[data-preview-html="banner_text"]' );
+		if ( bodyText ) {
+			renderAllowedHtml( bodyText, String( value( 'banner_text' ) || '' ).trim() || data.defaultText || '' );
+		}
+
+		var cookieLink = banner.querySelector( '[data-preview-cookie-link]' );
+		if ( cookieLink ) {
+			cookieLink.textContent = value( 'cookie_policy_link_text' ) || data.cookieLinkText || '';
+			var hasTarget = data.hasCookiePolicy || value( 'cookie_policy_url' ) || ( value( 'cookie_policy_page_id' ) && '0' !== value( 'cookie_policy_page_id' ) );
+			cookieLink.hidden = ! value( 'cookie_policy_link' ) || ! hasTarget;
+		}
 
 		var google = banner.querySelector( '[data-preview-google]' );
 		if ( google ) {

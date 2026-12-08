@@ -20,6 +20,7 @@ class CoCookie_Compliance_Controller {
 		$tab = isset( $_GET['tab'] ) ? sanitize_text_field( $_GET['tab'] ) : 'consents';
 
 		$tabs = array(
+			'checks'   => __( 'Kontroller', 'cocookie' ),
 			'consents' => __( 'Samtyckes-logg', 'cocookie' ),
 			'scanner'  => __( 'Scanner', 'cocookie' ),
 			'audit'    => __( 'Cookie-audit', 'cocookie' ),
@@ -32,6 +33,16 @@ class CoCookie_Compliance_Controller {
 		);
 
 		switch ( $tab ) {
+			case 'checks':
+				// En gammal sajtkontroll görs om direkt (ett anrop mot startsidan).
+				if ( CoCookie_Compliance_Checks::site_check_is_stale() ) {
+					CoCookie_Compliance_Checks::run_site_check();
+				}
+				$data['checks']     = CoCookie_Compliance_Checks::get_checks();
+				$data['site_check'] = CoCookie_Compliance_Checks::get_site_check();
+				wp_enqueue_style( 'dashicons' );
+				break;
+
 			case 'scanner':
 				$data['last_scan']    = get_option( 'cocookie_last_scan', get_option( 'ccm_last_scan', '' ) );
 				$data['scan_results'] = CoCookie_REST_Scanner::get_scan_results();

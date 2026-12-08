@@ -165,7 +165,7 @@ class CoCookie_Setup_Wizard {
 			$settings = wp_parse_args( $existing, CoCookie_Banner_Controller::get_defaults() );
 
 			$settings['banner_title']    = sanitize_text_field( $post['banner_title'] ?? $settings['banner_title'] );
-			$settings['banner_text']     = sanitize_textarea_field( $post['banner_text'] ?? $settings['banner_text'] );
+			$settings['banner_text']     = CoCookie_REST_Config::normalize_banner_text( $post['banner_text'] ?? $settings['banner_text'] );
 			$settings['accept_all_text'] = sanitize_text_field( $post['accept_all_text'] ?? $settings['accept_all_text'] );
 			$settings['reject_all_text'] = sanitize_text_field( $post['reject_all_text'] ?? $settings['reject_all_text'] );
 			$settings['save_text']       = sanitize_text_field( $post['save_text'] ?? $settings['save_text'] );

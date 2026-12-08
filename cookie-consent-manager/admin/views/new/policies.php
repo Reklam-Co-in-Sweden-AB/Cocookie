@@ -13,7 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 $info            = $data['company_info'];
 $privacy_content = $data['privacy_content'];
 $cookie_content  = $data['cookie_content'];
-$msg             = isset( $_GET['msg'] ) ? sanitize_text_field( $_GET['msg'] ) : '';
+$msg             = isset( $_GET['msg'] ) ? sanitize_text_field( wp_unslash( $_GET['msg'] ) ) : '';
+$has_email       = CCM_Policy_Generator::has_contact_email();
 ?>
 
 <!-- Sidhuvud -->
@@ -33,6 +34,18 @@ $msg             = isset( $_GET['msg'] ) ? sanitize_text_field( $_GET['msg'] ) :
 	<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Sparat.', 'cocookie' ); ?></p></div>
 <?php elseif ( 'created' === $msg ) : ?>
 	<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Sida skapad som utkast.', 'cocookie' ); ?></p></div>
+<?php elseif ( 'error' === $msg ) : ?>
+	<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Sidan kunde inte skapas.', 'cocookie' ); ?></p></div>
+<?php endif; ?>
+
+<?php if ( ! $has_email ) : ?>
+	<div class="cocookie-notice cocookie-notice--error">
+		<span class="dashicons dashicons-warning" style="flex-shrink:0;font-size:18px;width:18px;height:18px;"></span>
+		<p>
+			<strong><?php esc_html_e( 'E-postadress saknas.', 'cocookie' ); ?></strong>
+			<?php esc_html_e( 'Policyerna måste ange en adress som besökare kan kontakta. Fyll i en e-postadress under Företagsinformation. Tills dess visas en platshållare i förhandsgranskningen och policysidorna kan inte skapas eller uppdateras. Administratörens e-postadress används inte automatiskt.', 'cocookie' ); ?>
+		</p>
+	</div>
 <?php endif; ?>
 
 <div class="cocookie-notice cocookie-notice--info">
@@ -127,7 +140,8 @@ $msg             = isset( $_GET['msg'] ) ? sanitize_text_field( $_GET['msg'] ) :
 				$info['privacy_page_id'] ? __( 'Uppdatera WordPress-sida', 'cocookie' ) : __( 'Skapa WordPress-sida (utkast)', 'cocookie' ),
 				'secondary',
 				'cocookie_create_policy',
-				false
+				false,
+				$has_email ? array() : array( 'disabled' => 'disabled' )
 			); ?>
 			<p class="description" style="margin-top:8px;"><?php esc_html_e( 'Skapar eller uppdaterar en WordPress-sida med policytexten.', 'cocookie' ); ?></p>
 		</form>
@@ -166,7 +180,8 @@ $msg             = isset( $_GET['msg'] ) ? sanitize_text_field( $_GET['msg'] ) :
 				$info['cookie_page_id'] ? __( 'Uppdatera WordPress-sida', 'cocookie' ) : __( 'Skapa WordPress-sida (utkast)', 'cocookie' ),
 				'secondary',
 				'cocookie_create_policy',
-				false
+				false,
+				$has_email ? array() : array( 'disabled' => 'disabled' )
 			); ?>
 			<p class="description" style="margin-top:8px;"><?php esc_html_e( 'Skapar eller uppdaterar en WordPress-sida med policytexten.', 'cocookie' ); ?></p>
 		</form>

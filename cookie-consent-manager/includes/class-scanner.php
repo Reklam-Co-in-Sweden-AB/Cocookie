@@ -213,6 +213,14 @@ class CCM_Scanner {
             $html
         );
 
+        // Kom ihåg vilka kategorier skript och iframes är märkta med, så att
+        // bannern visar kategorin även innan dess cookies har registrerats.
+        if ( class_exists( 'CoCookie_Compliance_Checks' ) ) {
+            CoCookie_Compliance_Checks::note_script_categories(
+                CoCookie_Compliance_Checks::find_script_categories( $html )
+            );
+        }
+
         return $html;
     }
 

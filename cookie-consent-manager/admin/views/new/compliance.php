@@ -15,6 +15,7 @@ $tabs = $data['tabs'];
 
 // Ikon per flik
 $tab_icons = array(
+	'checks'   => 'dashicons-flag',
 	'consents' => 'dashicons-id-alt',
 	'scanner'  => 'dashicons-search',
 	'audit'    => 'dashicons-yes-alt',
@@ -49,6 +50,89 @@ $tab_icons = array(
 <div class="cocookie-tab-content">
 <?php
 switch ( $tab ) :
+
+	/* ================================================================
+	 * Flik: Kontroller
+	 * ================================================================ */
+	case 'checks':
+		$checks     = $data['checks'];
+		$site_check = $data['site_check'];
+		$msg        = isset( $_GET['msg'] ) ? sanitize_key( wp_unslash( $_GET['msg'] ) ) : '';
+		?>
+		<?php if ( 'removed' === $msg ) : ?>
+			<div class="notice notice-success is-dismissible"><p>
+				<?php
+				$n = isset( $_GET['n'] ) ? absint( $_GET['n'] ) : 0;
+				/* translators: %d: antal borttagna poster. */
+				echo esc_html( sprintf( _n( '%d post togs bort ur registret.', '%d poster togs bort ur registret.', $n, 'cocookie' ), $n ) );
+				?>
+			</p></div>
+		<?php elseif ( 'checked' === $msg ) : ?>
+			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Sajtkontrollen är klar.', 'cocookie' ); ?></p></div>
+		<?php endif; ?>
+
+		<div class="cocookie-card" style="margin-bottom:20px;">
+			<div class="cocookie-card__header">
+				<h3 class="cocookie-card__title">
+					<span class="dashicons dashicons-flag"></span>
+					<?php esc_html_e( 'Kontroller', 'cocookie' ); ?>
+				</h3>
+			</div>
+			<p style="font-size:13px;color:var(--cocookie-neutral-500);margin-bottom:16px;line-height:1.6;">
+				<?php esc_html_e( 'Kontrollerna granskar bannerns första lager, cookie-registret, policyerna och Google-taggarna på sajten. Google-taggarna kontrolleras genom att startsidan hämtas som en utloggad besökare.', 'cocookie' ); ?>
+			</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="cocookie-scanner-actions">
+				<input type="hidden" name="action" value="cocookie_run_site_check">
+				<?php wp_nonce_field( 'cocookie_run_site_check' ); ?>
+				<button type="submit" class="button"><?php esc_html_e( 'Kör sajtkontrollen igen', 'cocookie' ); ?></button>
+				<?php if ( ! empty( $site_check['checked_at'] ) ) : ?>
+					<span class="cocookie-meta" style="margin-top:0;">
+						<span class="dashicons dashicons-clock"></span>
+						<?php
+						/* translators: %s: datum och tid. */
+						printf( esc_html__( 'Startsidan kontrollerades senast %s', 'cocookie' ), esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $site_check['checked_at'] ) ) );
+						?>
+					</span>
+				<?php endif; ?>
+			</form>
+		</div>
+
+		<?php if ( empty( $checks ) ) : ?>
+			<div class="cocookie-notice cocookie-notice--info">
+				<span class="dashicons dashicons-yes-alt" style="flex-shrink:0;font-size:18px;width:18px;height:18px;"></span>
+				<p><?php esc_html_e( 'Inga problem hittades.', 'cocookie' ); ?></p>
+			</div>
+		<?php endif; ?>
+
+		<?php foreach ( $checks as $check ) : ?>
+			<div class="cocookie-notice cocookie-notice--<?php echo 'error' === $check['level'] ? 'error' : 'warning'; ?>">
+				<span class="dashicons <?php echo 'error' === $check['level'] ? 'dashicons-dismiss' : 'dashicons-warning'; ?>" style="flex-shrink:0;font-size:18px;width:18px;height:18px;"></span>
+				<div>
+					<p><strong><?php echo esc_html( $check['message'] ); ?></strong></p>
+					<?php if ( ! empty( $check['details'] ) ) : ?>
+						<p><?php echo esc_html( $check['details'] ); ?></p>
+					<?php endif; ?>
+					<?php if ( ! empty( $check['names'] ) ) : ?>
+						<p>
+							<?php foreach ( $check['names'] as $name ) : ?>
+								<code><?php echo esc_html( $name ); ?></code>
+							<?php endforeach; ?>
+						</p>
+					<?php endif; ?>
+					<?php if ( ! empty( $check['remove'] ) ) : ?>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="cocookie_remove_admin_cookies">
+							<?php wp_nonce_field( 'cocookie_remove_admin_cookies' ); ?>
+							<button type="submit" class="button button-small"><?php esc_html_e( 'Ta bort ur registret', 'cocookie' ); ?></button>
+						</form>
+					<?php elseif ( ! empty( $check['action'] ) && 'duplicate_google_tags' !== $check['id'] ) : ?>
+						<p><a href="<?php echo esc_url( $check['action'] ); ?>"><?php echo esc_html( $check['label'] ); ?> &rarr;</a></p>
+					<?php endif; ?>
+				</div>
+			</div>
+		<?php endforeach; ?>
+		<?php
+		break;
 
 	/* ================================================================
 	 * Flik: Scanner
@@ -136,6 +220,22 @@ switch ( $tab ) :
 				</thead>
 				<tbody id="cocookie-scan-tbody"></tbody>
 			</table>
+		</div>
+
+		<?php
+		// Webbläsarlagring som skannern hittade. Fylls i av cocookie-scanner.js.
+		?>
+		<div class="cocookie-card" id="cocookie-scan-storage" style="margin-top:20px;display:none;">
+			<div class="cocookie-card__header">
+				<h3 class="cocookie-card__title">
+					<span class="dashicons dashicons-database"></span>
+					<?php esc_html_e( 'Lagring (visas bara för information)', 'cocookie' ); ?>
+				</h3>
+			</div>
+			<p style="font-size:13px;color:var(--cocookie-neutral-500);margin-bottom:16px;line-height:1.6;">
+				<?php esc_html_e( 'Nycklar i localStorage och sessionStorage registreras inte som cookies. Skanningen körs i din inloggade webbläsare, och de här nycklarna kommer oftast från adminverktyg som besökare aldrig laddar. Om en tjänst som besökare får sparar något här behöver den ändå samtycke: märk skriptet med rätt kategori och beskriv lagringen i cookiepolicyn.', 'cocookie' ); ?>
+			</p>
+			<ul class="cocookie-blocked-list" id="cocookie-scan-storage-list"></ul>
 		</div>
 
 		<?php

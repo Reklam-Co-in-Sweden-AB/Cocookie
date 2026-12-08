@@ -10,7 +10,9 @@ class CCM_Policy_Generator {
             'company_name'    => '',
             'org_number'      => '',
             'address'         => '',
-            'email'           => get_option( 'admin_email', '' ),
+            // Ingen reserv till admin_email: den adressen är sällan den som
+            // besökare ska kontakta, och den publiceras då i policyn.
+            'email'           => '',
             'phone'           => '',
             'dpo_name'        => '',
             'dpo_email'       => '',
@@ -34,6 +36,49 @@ class CCM_Policy_Generator {
         );
         update_option( 'ccm_company_info', $clean );
         return $clean;
+    }
+
+    /**
+     * Policyerna kan bara genereras när företagsinformationen har en e-postadress.
+     *
+     * @return bool
+     */
+    public static function has_contact_email() {
+        $info = self::get_company_info();
+        return '' !== trim( (string) $info['email'] ) && is_email( $info['email'] );
+    }
+
+    /**
+     * Kontaktadressen i policytexten. Saknas den visas en tydlig
+     * platshållare, men då går policyn inte att skapa (se create_page()).
+     *
+     * @param array $info Företagsinformation.
+     * @return string HTML.
+     */
+    private static function contact_email_html( $info ) {
+        if ( ! empty( $info['email'] ) ) {
+            return '<strong>' . esc_html( $info['email'] ) . '</strong>';
+        }
+        return '<mark>' . esc_html__( '[E-POSTADRESS SAKNAS – fyll i under Företagsinformation]', 'cocookie' ) . '</mark>';
+    }
+
+    /**
+     * Adress till en av policysidorna om sidan finns (oavsett om den är
+     * publicerad, eftersom båda skapas som utkast och publiceras samtidigt).
+     *
+     * @param int $page_id Sid-ID.
+     * @return string Tom sträng om sidan saknas eller ligger i papperskorgen.
+     */
+    private static function page_url( $page_id ) {
+        $page_id = intval( $page_id );
+        if ( ! $page_id || 'page' !== get_post_type( $page_id ) ) {
+            return '';
+        }
+        $status = get_post_status( $page_id );
+        if ( ! $status || 'trash' === $status ) {
+            return '';
+        }
+        return (string) get_permalink( $page_id );
     }
 
     private static function get_cookie_data() {
@@ -61,6 +106,10 @@ class CCM_Policy_Generator {
         foreach ( $grouped as $group ) {
             foreach ( $group['cookies'] as $cookie ) {
                 $p = trim( $cookie['provider'] );
+                // Platshållaren "Okänd" är ingen leverantör och ska inte publiceras.
+                if ( class_exists( 'CoCookie_Cookie_Patterns' ) && CoCookie_Cookie_Patterns::is_unknown_provider( $p ) ) {
+                    continue;
+                }
                 if ( $p && ! in_array( $p, $providers, true ) ) {
                     $providers[] = $p;
                 }
@@ -89,8 +138,7 @@ class CCM_Policy_Generator {
 
         ob_start();
         ?>
-<h2>Integritetspolicy</h2>
-<p><em>Senast uppdaterad: <?php echo $date; ?></em></p>
+<p><em>Senast uppdaterad: <?php echo esc_html( $date ); ?></em></p>
 
 <h3>1. Personuppgiftsansvarig</h3>
 <p><?php echo esc_html( $company ); ?><?php
@@ -138,10 +186,12 @@ if ( ! empty( $info['dpo_email'] ) ) echo esc_html( $info['dpo_email'] );
 </ul>
 
 <h3><?php echo ( ! empty( $info['dpo_name'] ) || ! empty( $info['dpo_email'] ) ) ? '5' : '4'; ?>. Cookies och spårningsteknik</h3>
-<p>Vår webbplats använder cookies. En fullständig förteckning över vilka cookies vi använder, deras syfte och livslängd finns i vår <a href="<?php
-$cookie_page_id = $info['cookie_page_id'];
-echo $cookie_page_id ? esc_url( get_permalink( $cookie_page_id ) ) : '#';
-?>">cookiepolicy</a>.</p>
+<p>Vår webbplats använder cookies.<?php
+$cookie_page_url = self::page_url( $info['cookie_page_id'] );
+if ( $cookie_page_url ) {
+    echo ' En fullständig förteckning över vilka cookies vi använder, deras syfte och livslängd finns i vår <a href="' . esc_url( $cookie_page_url ) . '">cookiepolicy</a>.';
+}
+?></p>
 
 <?php if ( ! empty( $providers ) ) : ?>
 <h3><?php echo ( ! empty( $info['dpo_name'] ) || ! empty( $info['dpo_email'] ) ) ? '6' : '5'; ?>. Tredjeparter</h3>
@@ -165,7 +215,7 @@ echo $cookie_page_id ? esc_url( get_permalink( $cookie_page_id ) ) : '#';
 <li><strong>Invändning</strong> — Du har rätt att invända mot behandling baserad på berättigat intresse.</li>
 <li><strong>Återkallande av samtycke</strong> — Du kan när som helst ändra eller återkalla ditt cookie-samtycke via vår cookie-banner.</li>
 </ul>
-<p>Kontakta oss på <strong><?php echo esc_html( ! empty( $info['email'] ) ? $info['email'] : get_option( 'admin_email' ) ); ?></strong> för att utöva dina rättigheter.</p>
+<p>Kontakta oss på <?php echo self::contact_email_html( $info ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escapas i contact_email_html(). ?> för att utöva dina rättigheter.</p>
 
 <h3><?php echo ( ! empty( $info['dpo_name'] ) || ! empty( $info['dpo_email'] ) ) ? '8' : '7'; ?>. Tillsynsmyndighet</h3>
 <p>Om du anser att vi behandlar dina personuppgifter i strid med GDPR har du rätt att lämna klagomål till <a href="https://www.imy.se" target="_blank" rel="noopener">Integritetsskyddsmyndigheten (IMY)</a>.</p>
@@ -180,14 +230,14 @@ echo $cookie_page_id ? esc_url( get_permalink( $cookie_page_id ) ) : '#';
         $info    = self::get_company_info();
         $grouped = self::get_cookie_data();
         $site    = get_bloginfo( 'name' );
-        $date    = wp_date( 'Y-m-d' );
 
         $company = ! empty( $info['company_name'] ) ? $info['company_name'] : $site;
 
         ob_start();
+        // Datumet är en kortkod som visar när cookie-registret senast
+        // ändrades, eftersom listan längre ner också följer registret.
         ?>
-<h2>Cookiepolicy</h2>
-<p><em>Senast uppdaterad: <?php echo $date; ?></em></p>
+<p><em>Senast uppdaterad: [cocookie_policy_updated]</em></p>
 
 <h3>Vad är cookies?</h3>
 <p>Cookies är små textfiler som lagras på din enhet (dator, telefon eller surfplatta) när du besöker en webbplats. De används för att webbplatsen ska fungera korrekt, för att analysera trafik och för att anpassa innehåll och annonser.</p>
@@ -210,18 +260,14 @@ echo $cookie_page_id ? esc_url( get_permalink( $cookie_page_id ) ) : '#';
 <h3>Tredjepartscookies</h3>
 <p>Vissa cookies sätts av tredjepartstjänster som vi använder. Vi kontrollerar inte dessa cookies och hänvisar till respektive leverantörs integritetspolicy för mer information.</p>
 
+<?php $privacy_page_url = self::page_url( $info['privacy_page_id'] ); ?>
+<?php if ( $privacy_page_url ) : ?>
 <h3>Dina rättigheter</h3>
-<p>Mer information om hur vi behandlar personuppgifter finns i vår <?php
-$privacy_page_id = $info['privacy_page_id'];
-if ( $privacy_page_id ) {
-    echo '<a href="' . esc_url( get_permalink( $privacy_page_id ) ) . '">integritetspolicy</a>';
-} else {
-    echo 'integritetspolicy';
-}
-?>.</p>
+<p>Mer information om hur vi behandlar personuppgifter finns i vår <a href="<?php echo esc_url( $privacy_page_url ); ?>">integritetspolicy</a>.</p>
+<?php endif; ?>
 
 <h3>Kontakt</h3>
-<p>Har du frågor om vår användning av cookies? Kontakta oss på <strong><?php echo esc_html( ! empty( $info['email'] ) ? $info['email'] : get_option( 'admin_email' ) ); ?></strong>.</p>
+<p>Har du frågor om vår användning av cookies? Kontakta oss på <?php echo self::contact_email_html( $info ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escapas i contact_email_html(). ?>.</p>
 
 <h3>Ändringar</h3>
 <p>Denna cookiepolicy kan komma att uppdateras när vi ändrar vilka cookies som används. Kontrollera denna sida regelbundet för den senaste versionen.</p>
@@ -239,8 +285,11 @@ if ( $privacy_page_id ) {
      */
     public static function preview_cookie_policy() {
         return str_replace(
-            '[cocookie_cookie_list heading="h4"]',
-            '<p><em>Här listas alla registrerade cookies automatiskt, grupperade per kategori, tillsammans med besökarens eget cookieval. Listan uppdateras när cookies läggs till eller tas bort.</em></p>',
+            array( '[cocookie_cookie_list heading="h4"]', '[cocookie_policy_updated]' ),
+            array(
+                '<p><em>Här listas alla registrerade cookies automatiskt, grupperade per kategori, tillsammans med besökarens eget cookieval. Listan uppdateras när cookies läggs till eller tas bort.</em></p>',
+                CoCookie_Public::render_policy_updated(), // Redan escapad.
+            ),
             self::generate_cookie_policy()
         );
     }
@@ -258,6 +307,11 @@ if ( $privacy_page_id ) {
             $key     = 'cookie_page_id';
         } else {
             return new WP_Error( 'invalid_type', 'Ogiltig sidtyp.' );
+        }
+
+        // Utan kontaktadress skulle policyn publicera en platshållare.
+        if ( ! self::has_contact_email() ) {
+            return new WP_Error( 'missing_email', __( 'Fyll i en e-postadress under Företagsinformation innan policyn skapas.', 'cocookie' ) );
         }
 
         $existing_id = intval( $info[ $key ] );

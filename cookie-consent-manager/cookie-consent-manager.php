@@ -2,7 +2,7 @@
 /**
  * Plugin Name: CoCookie
  * Description: GDPR-compliant cookie consent management for WordPress. Category-based consent with Google Consent Mode v2.
- * Version: 2.9.0
+ * Version: 2.10.0
  * Author: CoCookie
  * License: GPL-2.0+
  * Text Domain: cocookie
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'COCOOKIE_VERSION', '2.9.0' );
+define( 'COCOOKIE_VERSION', '2.10.0' );
 define( 'COCOOKIE_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'COCOOKIE_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'COCOOKIE_GOOGLE_PRIVACY_URL', 'https://business.safety.google/privacy/' );
@@ -76,6 +76,7 @@ function cocookie_init() {
 	require_once COCOOKIE_PLUGIN_DIR . 'public/class-cocookie-public.php';
 	require_once COCOOKIE_PLUGIN_DIR . 'includes/scanner/class-cocookie-background-scan.php';
 	require_once COCOOKIE_PLUGIN_DIR . 'includes/class-cocookie-updater.php';
+	require_once COCOOKIE_PLUGIN_DIR . 'includes/class-cocookie-compliance-checks.php';
 
 	// Register new REST API routes
 	add_action( 'rest_api_init', array( 'CoCookie_REST_Consent', 'register_routes' ) );
@@ -89,6 +90,7 @@ function cocookie_init() {
 	CoCookie_Public::init();
 	CoCookie_Background_Scan::init();
 	CoCookie_Updater::init();
+	CoCookie_Compliance_Checks::init();
 
 	// Initialize legacy modules (kept during transition — will be removed)
 	CCM_Admin::init();

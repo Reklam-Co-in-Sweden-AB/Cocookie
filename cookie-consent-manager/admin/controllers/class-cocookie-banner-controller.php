@@ -22,7 +22,12 @@ class CoCookie_Banner_Controller {
 		$defaults = array(
 			'banner_language'    => 'auto',
 			'banner_title'       => __( 'Vi använder cookies', 'cocookie' ),
-			'banner_text'        => __( 'Denna webbplats använder cookies för att förbättra din upplevelse.', 'cocookie' ),
+			// Tom brödtext ger den dynamiska standardtexten som nämner kategorierna.
+			'banner_text'        => '',
+			'cookie_policy_link'      => true,
+			'cookie_policy_link_text' => __( 'Läs vår cookiepolicy', 'cocookie' ),
+			'cookie_policy_page_id'   => 0,
+			'cookie_policy_url'       => '',
 			'accept_all_text'    => __( 'Acceptera alla', 'cocookie' ),
 			'reject_all_text'    => __( 'Avvisa alla', 'cocookie' ),
 			'save_text'          => __( 'Spara inställningar', 'cocookie' ),
@@ -165,7 +170,11 @@ class CoCookie_Banner_Controller {
 		$settings = array(
 			'banner_language'    => $banner_language,
 			'banner_title'       => sanitize_text_field( $post['banner_title'] ?? '' ),
-			'banner_text'        => sanitize_textarea_field( $post['banner_text'] ?? '' ),
+			'banner_text'        => CoCookie_REST_Config::normalize_banner_text( $post['banner_text'] ?? '' ),
+			'cookie_policy_link'      => ! empty( $post['cookie_policy_link'] ),
+			'cookie_policy_link_text' => sanitize_text_field( $post['cookie_policy_link_text'] ?? '' ),
+			'cookie_policy_page_id'   => absint( $post['cookie_policy_page_id'] ?? 0 ),
+			'cookie_policy_url'       => esc_url_raw( $post['cookie_policy_url'] ?? '' ),
 			'accept_all_text'    => sanitize_text_field( $post['accept_all_text'] ?? '' ),
 			'reject_all_text'    => sanitize_text_field( $post['reject_all_text'] ?? '' ),
 			'save_text'          => sanitize_text_field( $post['save_text'] ?? '' ),

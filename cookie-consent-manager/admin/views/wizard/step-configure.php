@@ -141,7 +141,8 @@ $s        = wp_parse_args( $settings, $defaults );
 
 			<div style="margin-bottom:14px;">
 				<label for="banner_text" style="display:block;font-size:13px;font-weight:500;color:var(--cocookie-neutral-700);margin-bottom:5px;"><?php esc_html_e( 'Brödtext', 'cocookie' ); ?></label>
-				<textarea id="banner_text" name="banner_text" rows="2" class="large-text"><?php echo esc_textarea( $s['banner_text'] ); ?></textarea>
+				<textarea id="banner_text" name="banner_text" rows="3" class="large-text" placeholder="<?php echo esc_attr( CoCookie_REST_Config::get_admin_default_banner_text() ); ?>"><?php echo esc_textarea( CoCookie_REST_Config::normalize_banner_text( $s['banner_text'] ) ); ?></textarea>
+				<p class="description"><?php esc_html_e( 'Lämna tomt för att använda standardtexten, som nämner de kategorier sajten använder och rätten att återkalla samtycket.', 'cocookie' ); ?></p>
 			</div>
 
 			<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">

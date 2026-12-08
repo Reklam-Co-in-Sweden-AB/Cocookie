@@ -77,8 +77,13 @@ $logo_position = ! empty( $s['logo_url'] ) ? $design['logo_position'] : '';
 			</p>
 
 			<p class="cocookie-banner__text" id="cocookie-banner-text">
-				<?php echo esc_html( $s['banner_text'] ); ?>
-				<?php if ( ! empty( $s['privacy_policy_url'] ) ) : ?>
+				<?php echo wp_kses( $s['banner_text'], CoCookie_REST_Config::get_banner_text_allowed_html() ); ?>
+				<?php if ( ! empty( $s['cookie_policy_url'] ) ) : ?>
+					<a href="<?php echo esc_url( $s['cookie_policy_url'] ); ?>" class="cocookie-banner__policy-link cocookie-banner__cookie-policy-link">
+						<?php echo esc_html( $s['cookie_policy_link_text'] ); ?>
+					</a>
+				<?php endif; ?>
+				<?php if ( ! empty( $s['privacy_policy_url'] ) && $s['privacy_policy_url'] !== $s['cookie_policy_url'] ) : ?>
 					<a href="<?php echo esc_url( $s['privacy_policy_url'] ); ?>" class="cocookie-banner__policy-link" target="_blank" rel="noopener">
 						<?php echo esc_html( $s['policy_link_text'] ); ?>
 					</a>
@@ -152,8 +157,8 @@ $logo_position = ! empty( $s['logo_url'] ) ? $design['logo_position'] : '';
 									<?php foreach ( $cat['cookies'] as $cookie ) : ?>
 										<tr>
 											<td><code><?php echo esc_html( $cookie['name'] ); ?></code></td>
-											<td><?php echo esc_html( $cookie['provider'] ); ?></td>
-											<td><?php echo esc_html( $cookie['purpose'] ); ?></td>
+											<td><?php echo esc_html( $cookie['provider'] ?: '—' ); ?></td>
+											<td><?php echo esc_html( $cookie['purpose'] ?: '—' ); ?></td>
 											<td><?php echo esc_html( $cookie['expiry'] ?: '—' ); ?></td>
 										</tr>
 									<?php endforeach; ?>

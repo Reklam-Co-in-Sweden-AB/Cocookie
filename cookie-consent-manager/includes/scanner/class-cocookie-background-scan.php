@@ -131,10 +131,12 @@ class CoCookie_Background_Scan {
 
 		// Known script domains → cookie names they typically set
 		$script_patterns = array(
-			'googletagmanager.com'          => array( '_ga', '_gid', '_dc_gtm_' ),
+			// GA4 (gtag.js) sätter bara _ga och _ga_<ID>. _gid och _gat hör till
+			// Universal Analytics (analytics.js), som är nedlagt sedan 2024.
+			'googletagmanager.com'          => array( '_ga', '_dc_gtm_' ),
 			'google-analytics.com'          => array( '_ga', '_gid', '_gat' ),
-			'gtag/js'                       => array( '_ga', '_gid' ),
-			'analytics.google.com'          => array( '_ga', '_gid' ),
+			'gtag/js'                       => array( '_ga' ),
+			'analytics.google.com'          => array( '_ga' ),
 			'connect.facebook.net'          => array( '_fbp', '_fbc' ),
 			'facebook.com/tr'               => array( '_fbp' ),
 			'hotjar.com'                    => array( '_hjid', '_hjSession_' ),

@@ -25,6 +25,11 @@ class CoCookie_Dashboard_Controller {
 		$blocked        = get_option( 'cocookie_blocked_cookies', get_option( 'ccm_blocked_cookies', array() ) );
 		$last_scan      = get_option( 'cocookie_last_scan', get_option( 'ccm_last_scan', '' ) );
 
+		// Webbläsarlagring från äldre skanningar räknas inte, den registreras inte.
+		$scan_results = array_filter( $scan_results, function ( $sr ) {
+			return ! CoCookie_REST_Scanner::is_storage_type( $sr['storage_type'] ?? '' );
+		} );
+
 		$registered_names = wp_list_pluck( $registered, 'name' );
 		$unknown_count    = 0;
 		foreach ( $scan_results as $sr ) {
@@ -38,8 +43,29 @@ class CoCookie_Dashboard_Controller {
 			? round( ( ( $total_found - $unknown_count ) / $total_found ) * 100 )
 			: ( count( $registered ) > 0 ? 100 : 0 );
 
+		// Compliance-kontrollerna drar ner poängen: 15 per fel, 5 per varning.
+		// Sajtkontrollen körs i bakgrunden om den är gammal, så att sidan inte väntar.
+		CoCookie_Compliance_Checks::maybe_schedule_site_check();
+		$checks     = CoCookie_Compliance_Checks::get_checks();
+		$compliance = CoCookie_Compliance_Checks::apply_penalties( $compliance, $checks );
+
 		// Alerts
 		$alerts = array();
+		if ( $checks ) {
+			$errors = count( array_filter( $checks, function ( $c ) {
+				return 'error' === $c['level'];
+			} ) );
+			$alerts[] = array(
+				'type'    => $errors ? 'error' : 'warning',
+				'message' => sprintf(
+					/* translators: %d: antal anmärkningar. */
+					_n( 'Compliance-kontrollen hittade %d sak att åtgärda.', 'Compliance-kontrollen hittade %d saker att åtgärda.', count( $checks ), 'cocookie' ),
+					count( $checks )
+				),
+				'action'  => admin_url( 'admin.php?page=cocookie-compliance&tab=checks' ),
+				'label'   => __( 'Visa kontroller', 'cocookie' ),
+			);
+		}
 		if ( empty( $last_scan ) ) {
 			$alerts[] = array(
 				'type'    => 'warning',

@@ -19,5 +19,6 @@ class CoCookie_Deactivator {
 	public static function deactivate() {
 		wp_clear_scheduled_hook( 'ccm_central_daily_report' );
 		wp_clear_scheduled_hook( 'cocookie_background_scan' );
+		wp_clear_scheduled_hook( 'cocookie_site_check' );
 	}
 }

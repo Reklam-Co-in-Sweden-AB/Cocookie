@@ -100,6 +100,7 @@ class CoCookie_Categories {
 	public static function delete( $id ) {
 		global $wpdb;
 		$wpdb->delete( self::cookies_table(), array( 'category_id' => intval( $id ) ) );
+		self::touch_registry();
 		return $wpdb->delete( self::table(), array( 'id' => intval( $id ) ) );
 	}
 
@@ -162,6 +163,7 @@ class CoCookie_Categories {
 			'purpose'     => sanitize_textarea_field( $data['purpose'] ),
 			'expiry'      => sanitize_text_field( $data['expiry'] ?? '' ),
 		) );
+		self::touch_registry();
 		return $wpdb->insert_id;
 	}
 
@@ -174,6 +176,7 @@ class CoCookie_Categories {
 	 */
 	public static function update_cookie( $id, $data ) {
 		global $wpdb;
+		self::touch_registry();
 		return $wpdb->update(
 			self::cookies_table(),
 			array(
@@ -195,6 +198,7 @@ class CoCookie_Categories {
 	 */
 	public static function delete_cookie( $id ) {
 		global $wpdb;
+		self::touch_registry();
 		return $wpdb->delete( self::cookies_table(), array( 'id' => intval( $id ) ) );
 	}
 
@@ -214,6 +218,87 @@ class CoCookie_Categories {
 			$grouped[ $row['category_id'] ][] = $row;
 		}
 		return $grouped;
+	}
+
+	/**
+	 * Option med tidpunkten då cookie-registret senast ändrades.
+	 */
+	const REGISTRY_UPDATED_OPTION = 'cocookie_registry_updated';
+
+	/**
+	 * Noterar att registret har ändrats. Datumet visas som "Senast
+	 * uppdaterad" i cookiepolicyn.
+	 */
+	public static function touch_registry() {
+		update_option( self::REGISTRY_UPDATED_OPTION, current_time( 'mysql' ), false );
+	}
+
+	/**
+	 * Tidpunkt då registret senast ändrades (MySQL-format, sajtens tidszon).
+	 * Saknas den (registret har inte ändrats sedan 2.10.0) används senaste
+	 * skanningen.
+	 *
+	 * @return string Tom sträng om inget datum finns.
+	 */
+	public static function get_registry_updated() {
+		$updated = get_option( self::REGISTRY_UPDATED_OPTION, '' );
+		if ( empty( $updated ) ) {
+			$updated = get_option( 'cocookie_last_scan', get_option( 'ccm_last_scan', '' ) );
+		}
+		return (string) $updated;
+	}
+
+	/**
+	 * Registrets cookies grupperade per kategori, så som de får visas publikt.
+	 *
+	 * WordPress inloggnings- och admincookies tas bort (namnen kan innehålla
+	 * användarens ID), och varje post görs redo för visning: okänd leverantör
+	 * och okänt syfte töms och livslängd fylls i.
+	 *
+	 * @return array Associative array keyed by category_id.
+	 */
+	public static function get_public_cookies_grouped() {
+		$public = array();
+		foreach ( self::get_cookies_grouped() as $category_id => $cookies ) {
+			foreach ( $cookies as $cookie ) {
+				if ( CoCookie_REST_Scanner::is_admin_only_cookie( $cookie['name'] ) ) {
+					continue;
+				}
+				$public[ $category_id ][] = CoCookie_Cookie_Patterns::prepare_for_display( $cookie );
+			}
+		}
+		return $public;
+	}
+
+	/**
+	 * Kategorier som visas för besökare.
+	 *
+	 * Nödvändiga visas alltid. Övriga visas bara om de har minst en cookie,
+	 * eller om sajtkontrollen hittade skript märkta med kategorin. Utan det
+	 * andra villkoret skulle ett handmärkt skript (t.ex. en Meta-pixel vars
+	 * cookies inte registrerats än) aldrig kunna godkännas och aldrig köras.
+	 *
+	 * @param array|null $grouped Resultat från get_public_cookies_grouped().
+	 * @return array Kategorirader i sorteringsordning.
+	 */
+	public static function get_active( $grouped = null ) {
+		if ( null === $grouped ) {
+			$grouped = self::get_public_cookies_grouped();
+		}
+
+		$script_categories = class_exists( 'CoCookie_Compliance_Checks' )
+			? CoCookie_Compliance_Checks::get_script_categories()
+			: array();
+
+		$active = array();
+		foreach ( self::get_all() as $cat ) {
+			if ( $cat['is_required']
+				|| ! empty( $grouped[ $cat['id'] ] )
+				|| in_array( $cat['slug'], $script_categories, true ) ) {
+				$active[] = $cat;
+			}
+		}
+		return $active;
 	}
 
 	/**

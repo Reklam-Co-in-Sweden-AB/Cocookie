@@ -51,6 +51,11 @@ class CoCookie_Migrator {
 			self::migrate_to_2_6_0();
 		}
 
+		// Migration: fyll i livslängd och okända uppgifter ur databasen med kända cookies
+		if ( version_compare( $current, '2.10.0', '<' ) ) {
+			self::migrate_to_2_10_0();
+		}
+
 		update_option( 'cocookie_db_version', COCOOKIE_VERSION );
 	}
 
@@ -210,6 +215,52 @@ class CoCookie_Migrator {
 				if ( $clean !== $row ) {
 					$wpdb->update( $table, $clean, array( 'id' => $id ) );
 				}
+			}
+		}
+	}
+
+	/**
+	 * v2.10.0: Fyll i det som saknas i registret.
+	 *
+	 * Importen sparade aldrig livslängden, och flera kända cookies (t.ex.
+	 * wp_lang) saknades i databasen. Här fylls bara tomma livslängder och
+	 * platshållarna "Okänd" och "Granska manuellt" i. Allt som en admin har
+	 * skrivit själv lämnas orört, och ingen cookie byter kategori.
+	 */
+	private static function migrate_to_2_10_0() {
+		global $wpdb;
+
+		require_once COCOOKIE_PLUGIN_DIR . 'includes/models/class-cocookie-cookie-patterns.php';
+
+		// Mönsterfilen är uppdaterad, så den cachade kopian får inte användas.
+		CoCookie_Cookie_Patterns::clear_cache();
+
+		$table = $wpdb->prefix . 'cc_cookies';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+			return;
+		}
+
+		$rows = $wpdb->get_results( "SELECT id, name, provider, purpose, expiry FROM {$table}", ARRAY_A );
+
+		foreach ( (array) $rows as $row ) {
+			$match = CoCookie_Cookie_Patterns::match( $row['name'] );
+			if ( 'unclassified' === $match['category_slug'] ) {
+				continue;
+			}
+
+			$changes = array();
+			if ( '' === trim( (string) $row['expiry'] ) && '' !== $match['duration'] ) {
+				$changes['expiry'] = $match['duration'];
+			}
+			if ( CoCookie_Cookie_Patterns::is_unknown_provider( $row['provider'] ) ) {
+				$changes['provider'] = $match['provider'];
+			}
+			if ( CoCookie_Cookie_Patterns::is_unknown_purpose( $row['purpose'] ) ) {
+				$changes['purpose'] = $match['purpose'];
+			}
+
+			if ( $changes ) {
+				$wpdb->update( $table, $changes, array( 'id' => (int) $row['id'] ) );
 			}
 		}
 	}

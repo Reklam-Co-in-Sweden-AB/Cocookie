@@ -85,6 +85,7 @@ class CoCookie_REST_Config {
 				'hide_details_text'  => 'Hide details',
 				'show_details_text'  => 'Show details',
 				'policy_link_text'   => 'Read our privacy policy.',
+				'cookie_policy_link_text' => 'Read our cookie policy',
 				'google_consent_intro'     => "We use Google's advertising services.",
 				'google_consent_link_text' => 'Learn how Google uses your data.',
 				'dnt_notice'         => 'Your browser has Do Not Track enabled. Analytics and marketing cookies are automatically disabled.',
@@ -141,6 +142,7 @@ class CoCookie_REST_Config {
 				'hide_details_text' => 'Skjul detaljer',
 				'show_details_text' => 'Vis detaljer',
 				'policy_link_text' => 'Læs vores privatlivspolitik.',
+				'cookie_policy_link_text' => 'Læs vores cookiepolitik',
 				'google_consent_intro' => 'Vi bruger Googles annoncetjenester.',
 				'google_consent_link_text' => 'Læs, hvordan Google bruger dine data.',
 				'dnt_notice' => 'Din browser har Do Not Track aktiveret. Statistik- og marketingcookies er automatisk deaktiveret.',
@@ -193,6 +195,7 @@ class CoCookie_REST_Config {
 				'hide_details_text' => 'Skjul detaljer',
 				'show_details_text' => 'Vis detaljer',
 				'policy_link_text' => 'Les personvernerklæringen vår.',
+				'cookie_policy_link_text' => 'Les cookiepolicyen vår',
 				'google_consent_intro' => 'Vi bruker Googles annonsetjenester.',
 				'google_consent_link_text' => 'Les hvordan Google bruker dataene dine.',
 				'dnt_notice' => 'Nettleseren din har Do Not Track aktivert. Statistikk- og markedsføringscookies er automatisk deaktivert.',
@@ -572,6 +575,234 @@ class CoCookie_REST_Config {
 	}
 
 	/**
+	 * Den gamla standardtexten. Sparad text som är exakt lika med den räknas
+	 * som "inte egen", så att befintliga sajter får den nya dynamiska texten
+	 * utan att någon behöver göra något.
+	 *
+	 * @return string[]
+	 */
+	private static function get_legacy_banner_texts() {
+		return array(
+			'Denna webbplats använder cookies för att förbättra din upplevelse.',
+			__( 'Denna webbplats använder cookies för att förbättra din upplevelse.', 'cocookie' ),
+		);
+	}
+
+	/**
+	 * Tillåten HTML i bannerns brödtext: länkar, fetstil, kursiv och radbrytning.
+	 *
+	 * @return array Format för wp_kses().
+	 */
+	public static function get_banner_text_allowed_html() {
+		return array(
+			'a'      => array(
+				'href'   => true,
+				'target' => true,
+				'rel'    => true,
+			),
+			'strong' => array(),
+			'em'     => array(),
+			'br'     => array(),
+		);
+	}
+
+	/**
+	 * Sanerar bannerns brödtext. Används när texten sparas (Banner-sidan och
+	 * guiden) och igen när den skrivs ut.
+	 *
+	 * Bara HTML från get_banner_text_allowed_html() behålls, och länkar som
+	 * öppnas i ny flik får rel="noopener". Den gamla standardtexten blir en
+	 * tom sträng, så att den dynamiska texten används.
+	 *
+	 * @param string $text Osanerad text.
+	 * @return string
+	 */
+	public static function normalize_banner_text( $text ) {
+		$text = trim( wp_kses( (string) $text, self::get_banner_text_allowed_html() ) );
+
+		if ( in_array( $text, self::get_legacy_banner_texts(), true ) ) {
+			return '';
+		}
+
+		// Länkar med target="_blank" får rel="noopener" om det saknas.
+		return preg_replace_callback(
+			'/<a\b[^>]*>/i',
+			function ( $m ) {
+				$tag = $m[0];
+				if ( ! preg_match( '/\btarget\s*=\s*["\']?_blank/i', $tag ) || preg_match( '/\brel\s*=\s*["\'][^"\']*noopener/i', $tag ) ) {
+					return $tag;
+				}
+				if ( preg_match( '/\brel\s*=\s*(["\'])/i', $tag ) ) {
+					return preg_replace( '/\brel\s*=\s*(["\'])/i', 'rel=$1noopener ', $tag, 1 );
+				}
+				return substr( $tag, 0, -1 ) . ' rel="noopener">';
+			},
+			$text
+		);
+	}
+
+	/**
+	 * Adressen till cookiepolicyn som bannern länkar till.
+	 *
+	 * Ordning: cookiepolicy-sidan under Policyer om den är publicerad, sedan
+	 * en vald sida och sist en egen adress. Länken är på som standard; saknas
+	 * nyckeln (äldre installationer) visas den.
+	 *
+	 * @param array $settings Bannerinställningar.
+	 * @return string Tom sträng om länken är avstängd eller ingen sida finns.
+	 */
+	public static function get_cookie_policy_url( $settings ) {
+		if ( isset( $settings['cookie_policy_link'] ) && empty( $settings['cookie_policy_link'] ) ) {
+			return '';
+		}
+
+		$page_ids = array();
+		if ( class_exists( 'CCM_Policy_Generator' ) ) {
+			$info       = CCM_Policy_Generator::get_company_info();
+			$page_ids[] = intval( $info['cookie_page_id'] ?? 0 );
+		}
+		$page_ids[] = intval( $settings['cookie_policy_page_id'] ?? 0 );
+
+		foreach ( $page_ids as $page_id ) {
+			if ( $page_id && 'publish' === get_post_status( $page_id ) ) {
+				return (string) get_permalink( $page_id );
+			}
+		}
+
+		return ! empty( $settings['cookie_policy_url'] ) ? esc_url_raw( $settings['cookie_policy_url'] ) : '';
+	}
+
+	/**
+	 * Delar till den dynamiska brödtexten per språk.
+	 *
+	 * Svenska går genom översättningsfunktionen, övriga språk följer samma
+	 * mönster som get_translations(). "kinds" ger kategorins namn och syfte
+	 * för de inbyggda kategorierna.
+	 *
+	 * @param string $lang Tvåbokstavskod.
+	 * @return array
+	 */
+	private static function get_banner_text_parts( $lang ) {
+		$parts = array(
+			'en' => array(
+				'with'    => 'We use necessary cookies to make the website work and, if you agree, %s.',
+				'only'    => 'We only use necessary cookies, which are required for the website to work.',
+				'revoke'  => 'You can change or withdraw your consent at any time via the cookie settings.',
+				'pair'    => '%1$s %2$s',
+				'and'     => ' and ',
+				'kinds'   => array(
+					'analytics'    => array( 'analytics cookies', 'to measure how the website is used' ),
+					'marketing'    => array( 'marketing cookies', 'to show relevant ads' ),
+					'preferences'  => array( 'preference cookies', 'to remember your choices' ),
+					'functional'   => array( 'functional cookies', 'to remember your choices' ),
+					'unclassified' => array( 'uncategorised cookies', '' ),
+				),
+				'generic' => 'cookies for %s',
+			),
+			'da' => array(
+				'with'    => 'Vi bruger nødvendige cookies for at få webstedet til at fungere og, hvis du accepterer, %s.',
+				'only'    => 'Vi bruger kun nødvendige cookies, som kræves for at webstedet kan fungere.',
+				'revoke'  => 'Du kan til enhver tid ændre eller trække dit samtykke tilbage via cookieindstillingerne.',
+				'pair'    => '%1$s for %2$s',
+				'and'     => ' og ',
+				'kinds'   => array(
+					'analytics'    => array( 'statistikcookies', 'at måle, hvordan webstedet bruges' ),
+					'marketing'    => array( 'marketingcookies', 'at vise relevante annoncer' ),
+					'preferences'  => array( 'præferencecookies', 'at huske dine valg' ),
+					'functional'   => array( 'funktionelle cookies', 'at huske dine valg' ),
+					'unclassified' => array( 'ukategoriserede cookies', '' ),
+				),
+				'generic' => 'cookies til %s',
+			),
+			'no' => array(
+				'with'    => 'Vi bruker nødvendige cookies for at nettstedet skal fungere og, hvis du godtar, %s.',
+				'only'    => 'Vi bruker bare nødvendige cookies, som kreves for at nettstedet skal fungere.',
+				'revoke'  => 'Du kan når som helst endre eller trekke tilbake samtykket ditt via cookie-innstillingene.',
+				'pair'    => '%1$s for %2$s',
+				'and'     => ' og ',
+				'kinds'   => array(
+					'analytics'    => array( 'statistikkcookies', 'å måle hvordan nettstedet brukes' ),
+					'marketing'    => array( 'markedsføringscookies', 'å vise relevante annonser' ),
+					'preferences'  => array( 'preferansecookies', 'å huske valgene dine' ),
+					'functional'   => array( 'funksjonelle cookies', 'å huske valgene dine' ),
+					'unclassified' => array( 'ukategoriserte cookies', '' ),
+				),
+				'generic' => 'cookies for %s',
+			),
+		);
+
+		if ( isset( $parts[ $lang ] ) ) {
+			return $parts[ $lang ];
+		}
+
+		return array(
+			/* translators: %s: kategorierna och deras syften, t.ex. "analyscookies för att mäta hur webbplatsen används". */
+			'with'    => __( 'Vi använder nödvändiga cookies för att webbplatsen ska fungera och, om du godkänner, %s.', 'cocookie' ),
+			'only'    => __( 'Vi använder bara nödvändiga cookies, som krävs för att webbplatsen ska fungera.', 'cocookie' ),
+			'revoke'  => __( 'Du kan när som helst ändra eller återkalla ditt samtycke via cookie-inställningarna.', 'cocookie' ),
+			/* translators: 1: typ av cookies, 2: syftet. */
+			'pair'    => __( '%1$s för %2$s', 'cocookie' ),
+			'and'     => __( ' och ', 'cocookie' ),
+			'kinds'   => array(
+				'analytics'    => array( __( 'analyscookies', 'cocookie' ), __( 'att mäta hur webbplatsen används', 'cocookie' ) ),
+				'marketing'    => array( __( 'marknadsföringscookies', 'cocookie' ), __( 'att visa relevanta annonser', 'cocookie' ) ),
+				'preferences'  => array( __( 'inställningscookies', 'cocookie' ), __( 'att komma ihåg dina val', 'cocookie' ) ),
+				'functional'   => array( __( 'funktionscookies', 'cocookie' ), __( 'att komma ihåg dina val', 'cocookie' ) ),
+				'unclassified' => array( __( 'okategoriserade cookies', 'cocookie' ), '' ),
+			),
+			/* translators: %s: kategorins namn med små bokstäver. */
+			'generic' => __( 'cookies för %s', 'cocookie' ),
+		);
+	}
+
+	/**
+	 * Bygger bannerns standardtext utifrån kategorierna som visas.
+	 *
+	 * Texten nämner varje valfri kategori och dess syfte samt rätten att
+	 * återkalla samtycket, så som PTS kräver i bannerns första lager.
+	 *
+	 * @param array  $categories Kategorier i bannerns config.
+	 * @param string $lang       Bannerns språk.
+	 * @return string
+	 */
+	public static function build_default_banner_text( $categories, $lang ) {
+		$parts   = self::get_banner_text_parts( $lang );
+		$phrases = array();
+
+		foreach ( (array) $categories as $cat ) {
+			if ( ! empty( $cat['is_required'] ) ) {
+				continue;
+			}
+			$slug = $cat['slug'] ?? '';
+			if ( isset( $parts['kinds'][ $slug ] ) ) {
+				list( $kind, $purpose ) = $parts['kinds'][ $slug ];
+				$phrases[] = '' !== $purpose ? sprintf( $parts['pair'], $kind, $purpose ) : $kind;
+			} else {
+				$title     = function_exists( 'mb_strtolower' ) ? mb_strtolower( $cat['title'] ) : strtolower( $cat['title'] );
+				$phrases[] = sprintf( $parts['generic'], $title );
+			}
+		}
+
+		if ( empty( $phrases ) ) {
+			return $parts['only'];
+		}
+
+		$last = array_pop( $phrases );
+		$list = $phrases ? implode( ', ', $phrases ) . $parts['and'] . $last : $last;
+
+		return sprintf( $parts['with'], $list ) . ' ' . $parts['revoke'];
+	}
+
+	/**
+	 * Den dynamiska standardtexten på svenska, som platshållare i admin.
+	 *
+	 * @return string
+	 */
+	public static function get_admin_default_banner_text() {
+		return self::build_default_banner_text( CoCookie_Categories::get_active(), 'sv' );
+	}
+
+	/**
 	 * Build the full banner configuration array.
 	 *
 	 * Used both by the REST endpoint and by wp_localize_script.
@@ -584,8 +815,14 @@ class CoCookie_REST_Config {
 			: CCM_Categories::get_all();
 
 		$cookies_grouped = class_exists( 'CoCookie_Categories' )
-			? CoCookie_Categories::get_cookies_grouped()
+			? CoCookie_Categories::get_public_cookies_grouped()
 			: CCM_Categories::get_cookies_grouped();
+
+		// Bara kategorier som används visas för besökaren. En kategori utan
+		// cookies ber om samtycke till något som inte finns.
+		if ( class_exists( 'CoCookie_Categories' ) ) {
+			$categories = CoCookie_Categories::get_active( $cookies_grouped );
+		}
 
 		$settings = get_option( 'cocookie_settings', get_option( 'ccm_settings', array() ) );
 		$blocked  = get_option( 'cocookie_blocked_cookies', get_option( 'ccm_blocked_cookies', array() ) );
@@ -595,7 +832,10 @@ class CoCookie_REST_Config {
 			'blockedCookies' => array_values( $blocked ),
 			'settings'       => array(
 				'banner_title'       => $settings['banner_title'] ?? __( 'Vi använder cookies', 'cocookie' ),
-				'banner_text'        => $settings['banner_text'] ?? __( 'Denna webbplats använder cookies för att förbättra din upplevelse.', 'cocookie' ),
+				// Fylls i längre ner, när språket och kategorierna är kända.
+				'banner_text'        => '',
+				'cookie_policy_url'       => self::get_cookie_policy_url( $settings ),
+				'cookie_policy_link_text' => ! empty( $settings['cookie_policy_link_text'] ) ? $settings['cookie_policy_link_text'] : __( 'Läs vår cookiepolicy', 'cocookie' ),
 				'accept_all_text'    => $settings['accept_all_text'] ?? __( 'Acceptera alla', 'cocookie' ),
 				'reject_all_text'    => $settings['reject_all_text'] ?? __( 'Avvisa alla', 'cocookie' ),
 				'save_text'          => $settings['save_text'] ?? __( 'Spara inställningar', 'cocookie' ),
@@ -695,6 +935,13 @@ class CoCookie_REST_Config {
 			$config = self::apply_translation( $config, $banner_lang );
 		}
 
+		// Egen brödtext går före. Annars byggs texten av kategorierna som
+		// visas, på bannerns språk. Texten får innehålla enkel HTML.
+		$custom_text = self::normalize_banner_text( $settings['banner_text'] ?? '' );
+		$config['settings']['banner_text'] = '' !== $custom_text
+			? $custom_text
+			: self::build_default_banner_text( $config['categories'], $banner_lang );
+
 		// "Om cookies" beskriver var knappen sitter. Sitter den till höger
 		// byts hörnet i standardtexten, på alla inbyggda språk.
 		if ( 'right' === $config['settings']['float_side'] ) {
@@ -763,6 +1010,7 @@ class CoCookie_REST_Config {
 			'hide_details_text'  => 'Dölj detaljer',
 			'show_details_text'  => 'Visa detaljer',
 			'policy_link_text'   => 'Läs vår integritetspolicy.',
+			'cookie_policy_link_text' => 'Läs vår cookiepolicy',
 			'google_consent_intro'     => 'Vi använder Googles annonstjänster.',
 			'google_consent_link_text' => 'Läs hur Google hanterar dina personuppgifter.',
 			'dnt_notice'         => 'Din webbläsare har Do Not Track aktiverat. Analys- och marknadsföringscookies är automatiskt inaktiverade.',
@@ -792,6 +1040,11 @@ class CoCookie_REST_Config {
 		foreach ( $t as $key => $value ) {
 			// Skip category translations (handled below)
 			if ( strpos( $key, 'cat_' ) === 0 || strpos( $key, 'desc_' ) === 0 ) {
+				continue;
+			}
+
+			// Brödtexten byggs på rätt språk i build_config() när den inte är egen.
+			if ( 'banner_text' === $key ) {
 				continue;
 			}
 

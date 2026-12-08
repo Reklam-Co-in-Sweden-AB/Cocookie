@@ -1,6 +1,6 @@
 {
-	"version": "2.1.0",
-	"updated": "2026-04-16",
+	"version": "2.2.0",
+	"updated": "2026-12-07",
 	"patterns": [
 		{
 			"pattern": "^wordpress_[a-f0-9]+$",
@@ -46,8 +46,16 @@
 			"pattern": "^wordpress_test_cookie$",
 			"category": "necessary",
 			"service": "WordPress",
-			"purpose_sv": "Testar om cookies är aktiverade i webbläsaren.",
-			"purpose_en": "Tests if cookies are enabled in the browser.",
+			"purpose_sv": "Kontrollerar att webbläsaren tillåter cookies när inloggningssidan besöks.",
+			"purpose_en": "Checks that the browser accepts cookies when the login page is visited.",
+			"duration": "Session"
+		},
+		{
+			"pattern": "^wp_lang$",
+			"category": "necessary",
+			"service": "WordPress",
+			"purpose_sv": "Sparar språkvalet på inloggningssidan.",
+			"purpose_en": "Stores the language chosen on the login page.",
 			"duration": "Session"
 		},
 		{
@@ -94,8 +102,8 @@
 			"pattern": "^cc_consent$",
 			"category": "necessary",
 			"service": "CoCookie",
-			"purpose_sv": "Sparar besökarens cookie-samtycke.",
-			"purpose_en": "Stores visitor cookie consent.",
+			"purpose_sv": "Sparar besökarens val av cookies och samtyckes-ID.",
+			"purpose_en": "Stores the visitor's cookie choices and consent ID.",
 			"duration": "1 år"
 		},
 		{
@@ -294,24 +302,24 @@
 			"pattern": "^_ga$",
 			"category": "analytics",
 			"service": "Google Analytics",
-			"purpose_sv": "Unik besöksidentifierare för Google Analytics.",
-			"purpose_en": "Unique visitor identifier for Google Analytics.",
+			"purpose_sv": "Skiljer besökare åt med ett slumpat ID så att Google Analytics kan räkna besök.",
+			"purpose_en": "Distinguishes visitors with a random ID so that Google Analytics can count visits.",
 			"duration": "2 år"
 		},
 		{
 			"pattern": "^_ga_",
 			"category": "analytics",
 			"service": "Google Analytics",
-			"purpose_sv": "Används av GA4 för att särskilja sessioner.",
-			"purpose_en": "Used by GA4 to distinguish sessions.",
+			"purpose_sv": "Sparar sessionsstatus för Google Analytics 4.",
+			"purpose_en": "Stores session state for Google Analytics 4.",
 			"duration": "2 år"
 		},
 		{
 			"pattern": "^_gid$",
 			"category": "analytics",
 			"service": "Google Analytics",
-			"purpose_sv": "Identifierar unika besökare under 24 timmar.",
-			"purpose_en": "Identifies unique visitors for 24 hours.",
+			"purpose_sv": "Skiljer besökare åt under 24 timmar. Används bara av Universal Analytics, som är nedlagt sedan 2024.",
+			"purpose_en": "Distinguishes visitors for 24 hours. Only used by Universal Analytics, which was shut down in 2024.",
 			"duration": "24 timmar"
 		},
 		{
@@ -320,6 +328,14 @@
 			"service": "Google Analytics",
 			"purpose_sv": "Begränsar antalet förfrågningar till Google Analytics.",
 			"purpose_en": "Throttles request rate to Google Analytics.",
+			"duration": "1 minut"
+		},
+		{
+			"pattern": "^_gat_gtag_UA_",
+			"category": "analytics",
+			"service": "Google Analytics",
+			"purpose_sv": "Begränsar antalet anrop till Google Analytics. Används bara av Universal Analytics, som är nedlagt sedan 2024.",
+			"purpose_en": "Throttles requests to Google Analytics. Only used by Universal Analytics, which was shut down in 2024.",
 			"duration": "1 minut"
 		},
 		{

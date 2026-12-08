@@ -45,6 +45,9 @@ $options = array(
 	'cocookie_central_settings',
 	'cocookie_central_last_report',
 	'cocookie_central_last_error',
+	'cocookie_site_check',
+	'cocookie_script_categories',
+	'cocookie_registry_updated',
 );
 
 foreach ( $options as $option ) {
@@ -59,3 +62,4 @@ $wpdb->query(
 // Clear scheduled cron events
 wp_clear_scheduled_hook( 'ccm_central_daily_report' );
 wp_clear_scheduled_hook( 'cocookie_background_scan' );
+wp_clear_scheduled_hook( 'cocookie_site_check' );
