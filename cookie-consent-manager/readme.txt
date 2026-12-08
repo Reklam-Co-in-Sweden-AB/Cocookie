@@ -4,7 +4,7 @@ Tags: cookie, consent, gdpr, privacy, banner
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 2.9.0
+Stable tag: 2.10.0
 License: GPL-2.0+
 
 Server-side cookie consent management for WordPress. GDPR-compliant banner with category-based consent.
@@ -38,6 +38,19 @@ To block a third-party script until consent is given, change its type and add a 
 The plugin will automatically activate the script when the visitor consents to the matching category.
 
 == Changelog ==
+
+= 2.10.0 =
+* Nytt: bannern länkar till cookiepolicyn (på som standard). Länken använder cookiepolicyn under Policyer när den är publicerad, annars en vald sida eller adress. Länktexten går att ändra.
+* Nytt: bannerns standardtext nämner de kategorier sajten använder, deras syften och rätten att återkalla samtycket, på bannerns språk. Egen text går före.
+* Nytt: enkel HTML i bannerns brödtext (länkar, fetstil, kursiv och radbrytning).
+* Nytt: fliken Kontroller under Compliance. Den varnar för bannertext som inte nämner kategorier eller återkallelse, saknad policylänk, kategorier utan cookies, admincookies och okänt syfte i registret, Universal Analytics-taggar, UA-cookies utan UA-tagg och dubbla Google-taggar. Anmärkningarna drar ner poängen på dashboarden.
+* Förbättring: kategorier utan cookies visas inte i bannern eller i [cocookie_cookie_list]. Nödvändiga visas alltid, och kategorier med märkta skript visas även innan deras cookies registrerats.
+* Förbättring: livslängd fylls i automatiskt vid import. cc_consent följer bannerns inställning för livslängd. Fler kända cookies, bland annat wp_lang och _gat_gtag_UA_*.
+* Förbättring: kortkoden [cocookie_policy_updated] visar när cookie-registret senast ändrades och används i cookiepolicyn.
+* Fix: inloggnings- och admincookies (wp-settings-*, wordpress_logged_in_* m.fl.) och localStorage/sessionStorage registreras inte längre och visas aldrig publikt.
+* Fix: "Okänd – granska manuellt" visas inte längre för besökare.
+* Fix: bakgrundsskanningen föreslog _gid för Google Analytics 4, som bara sätter _ga och _ga_<ID>.
+* Fix: policygeneratorn använder inte längre administratörens e-postadress. Utan kontaktadress kan policyerna inte skapas. Policytiteln dubbleras inte i innehållet och länkar till saknade sidor utelämnas.
 
 = 2.9.0 =
 * Nytt: åtta stilar för den flytande cookie-knappen under Banner → Utseende. Utöver emojin finns ritad ikon, ritad ikon med statusprick, piller med text, en knapp som växer när man pekar, kantflik, sidoflik och hörn. De ritade stilarna följer bannerns färger och knappform, och en ruta i inställningarna visar knappen i verklig storlek.
