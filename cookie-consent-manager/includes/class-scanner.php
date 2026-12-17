@@ -206,6 +206,9 @@ class CCM_Scanner {
             $html
         );
 
+        // Spärra inline-skript som hör till ett spärrat skript (se metoden).
+        $html = self::block_dependent_inline_scripts( $html );
+
         // Block third-party iframes until consent is given
         $html = preg_replace_callback(
             '/<iframe\b([^>]*?)>/is',
@@ -222,6 +225,66 @@ class CCM_Scanner {
         }
 
         return $html;
+    }
+
+    /**
+     * Spärrar WordPress inline-skript "<handle>-js-after" när huvudskriptet
+     * "<handle>-js" är spärrat, med samma kategori.
+     *
+     * Exempel: Site Kit skriver ut gtag.js (google_gtagjs-js) och direkt efter
+     * ett inline-skript (google_gtagjs-js-after) med gtag('config', 'G-…').
+     * Spärras bara gtag.js ligger config-kommandot ändå kvar i dataLayer. Finns
+     * GTM på sidan läser GTM kön, laddar GA4 själv förbi spärren och skickar
+     * sidvisningen innan besökaren svarat, med nekat samtycke. Efter godkännandet
+     * skickas den inte igen, så besökets källa försvinner (GA4 visar
+     * "Unassigned"). Verifierat på serwent.no 2026-12-17. Med inline-skriptet
+     * spärrat hamnar config i kön först när bannern aktiverar det, efter
+     * samtyckesuppdateringen.
+     *
+     * Bara "-js-after" spärras. "-js-before" och "-js-extra" kan innehålla
+     * Consent Mode-defaults och data som andra skript behöver.
+     *
+     * @param string $html Sidans HTML.
+     * @return string
+     */
+    private static function block_dependent_inline_scripts( $html ) {
+        if ( ! preg_match_all( '/<script\b[^>]*\btype=["\']text\/plain["\'][^>]*>/i', $html, $tags ) ) {
+            return $html;
+        }
+
+        // Handtag för spärrade huvudskript => kategori.
+        $blocked = array();
+        foreach ( $tags[0] as $tag ) {
+            if ( preg_match( '/\bid=["\']([^"\']+)-js["\']/i', $tag, $id_match )
+                && preg_match( '/\bdata-cc-category=["\']([^"\']+)["\']/i', $tag, $cat_match ) ) {
+                $blocked[ $id_match[1] ] = $cat_match[1];
+            }
+        }
+        if ( ! $blocked ) {
+            return $html;
+        }
+
+        return preg_replace_callback(
+            '/<script\b[^>]*\bid=["\']([^"\']+)-js-after["\'][^>]*>/i',
+            function ( $matches ) use ( $blocked ) {
+                $tag    = $matches[0];
+                $handle = $matches[1];
+
+                if ( ! isset( $blocked[ $handle ] ) || stripos( $tag, 'text/plain' ) !== false ) {
+                    return $tag;
+                }
+
+                $tag = preg_replace( '/\s*\btype\s*=\s*["\'][^"\']*["\']/i', '', $tag );
+
+                return preg_replace(
+                    '/^<script\b/i',
+                    '<script type="text/plain" data-cc-category="' . esc_attr( $blocked[ $handle ] ) . '"',
+                    $tag,
+                    1
+                );
+            },
+            $html
+        );
     }
 
     /**

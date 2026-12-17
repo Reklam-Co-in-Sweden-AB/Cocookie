@@ -4,7 +4,7 @@ Tags: cookie, consent, gdpr, privacy, banner
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 2.10.0
+Stable tag: 2.10.1
 License: GPL-2.0+
 
 Server-side cookie consent management for WordPress. GDPR-compliant banner with category-based consent.
@@ -38,6 +38,9 @@ To block a third-party script until consent is given, change its type and add a 
 The plugin will automatically activate the script when the visitor consents to the matching category.
 
 == Changelog ==
+
+= 2.10.1 =
+* Fix: Google Analytics tappade sidvisningen och trafikkällan på sajter som har Site Kit och GTM (eller en annan Google-tagg) samtidigt. Inline-skriptet med gtag('config') spärras nu tillsammans med gtag.js, så att GTM inte kan skicka sidvisningen med nekat samtycke innan besökaren svarat. Efter godkännandet skickas sidvisningen med samtycke och besöket får rätt källa i stället för "Unassigned". Töm sidcachen efter uppdateringen.
 
 = 2.10.0 =
 * Nytt: bannern länkar till cookiepolicyn (på som standard). Länken använder cookiepolicyn under Policyer när den är publicerad, annars en vald sida eller adress. Länktexten går att ändra.
